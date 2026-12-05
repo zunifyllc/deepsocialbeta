@@ -13,6 +13,7 @@ import { MediaGrid } from "./media-grid";
 import { PollCard } from "./poll-card";
 import { SaveToCollectionDialog } from "./save-to-collection-dialog";
 import { EditPostModal } from "./edit-post-modal";
+import { ReportPostDialog } from "./report-post-dialog";
 import { canEditPost } from "@/lib/post-edit-helpers";
 import { PrivacyMenuItems, BlockConfirmDialog } from "@/components/profile/privacy-menu";
 import { togglePinPost } from "@/lib/profiles.functions";
@@ -52,6 +53,7 @@ export function PostCard({
   const [collectionOpen, setCollectionOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [blockOpen, setBlockOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const isOwner = user?.id === post.author?.id;
   const canEdit = isOwner && canEditPost(post.created_at);
 
@@ -183,6 +185,7 @@ export function PostCard({
                         <Trash2 className="mr-2 h-4 w-4" /> Delete post
                       </DropdownMenuItem>
                     )}
+                    {!isOwner && <DropdownMenuItem onClick={() => setReportOpen(true)}>Report post</DropdownMenuItem>}
                     {!isOwner && (
                       <PrivacyMenuItems
                         userId={post.author.id}
@@ -259,6 +262,7 @@ export function PostCard({
 
       {canEdit && <EditPostModal post={post} open={editOpen} onOpenChange={setEditOpen} />}
 
+      {user && !isOwner && <ReportPostDialog postId={post.id} open={reportOpen} onOpenChange={setReportOpen} />}
       {!isOwner && (
         <BlockConfirmDialog
           userId={post.author.id}

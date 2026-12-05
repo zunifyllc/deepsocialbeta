@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/layout/app-shell";
+import { ModerationPanel } from "@/components/admin/moderation-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -105,6 +106,7 @@ function AdminPage() {
               </div>
             )}
           </section>
+          <ModerationPanel />
           <div className="border-b border-border p-4">
             <h2 className="mb-3 text-lg font-bold">User management</h2>
             <Input
