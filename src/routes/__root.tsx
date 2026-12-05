@@ -13,6 +13,8 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "@/hooks/use-auth";
 import { ThemeProvider } from "@/hooks/use-theme";
+import { Toaster } from "@/components/ui/sonner";
+import { InstallApp } from "@/components/install-app";
 
 
 function NotFoundComponent() {
@@ -83,7 +85,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: "DeepSocial" },
       { name: "description", content: "DeepSocial — share posts, follow people and join the conversation." },
-      { name: "author", content: "Lovable" },
+      { name: "author", content: "DeepSocial" },
+      { name: "theme-color", content: "#080b12" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "DeepSocial" },
       { property: "og:title", content: "DeepSocial" },
       { property: "og:description", content: "DeepSocial — share posts, follow people and join the conversation." },
       { property: "og:type", content: "website" },
@@ -96,6 +101,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         href: appCss,
       },
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml", sizes: "any" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png", sizes: "180x180" },
     ],
   }),
   shellComponent: RootShell,
@@ -127,6 +134,8 @@ function RootComponent() {
         <ThemeProvider>
           {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
           <Outlet />
+          <Toaster />
+          <InstallApp />
         </ThemeProvider>
       </AuthProvider>
 

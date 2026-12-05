@@ -83,14 +83,6 @@ function AuthPage() {
     }
   };
 
-  const handleGoogle = async () => {
-    const { error } = await authClient.signIn.social({
-      provider: "google",
-      callbackURL: `${window.location.origin}/home`,
-      errorCallbackURL: `${window.location.origin}/auth`,
-    });
-    if (error) setError(error.message ?? "Google sign-in failed");
-  };
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
@@ -101,28 +93,6 @@ function AuthPage() {
           <p className="mt-2 text-muted-foreground">Join today.</p>
         </div>
 
-        {(mode === "signin" || mode === "signup") && (
-          <>
-            <Button
-              type="button"
-              onClick={handleGoogle}
-              variant="outline"
-              className="w-full rounded-full border-border bg-transparent font-bold text-foreground hover:bg-accent"
-            >
-              Sign in with Google
-            </Button>
-    
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-border" />
-              </div>
-              <div className="relative flex justify-center text-sm">
-                <span className="bg-background px-2 text-muted-foreground">or</span>
-              </div>
-            </div>
-    
-          </>
-        )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === "signup" && (
