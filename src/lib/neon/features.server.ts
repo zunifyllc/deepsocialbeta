@@ -28,24 +28,32 @@ export async function searchPosts(term: string, hidden: string[], sort: string, 
   const pattern = `%${escapeLike(term)}%`;
   const order = sort === "latest" ? "p.created_at desc" : "p.like_count desc, p.created_at desc";
   return q(
-    `select ${POST_COLUMNS} ${FROM_POSTS} where p.content ilike $2 and ${notHidden("p.author_id", 1)}
+    `select ${POST_COLUMNS} ${FROM_POSTS} where p.status = 'published' and p.content ilike $2 and ${notHidden("p.author_id", 1)}
      order by ${order} limit $3 offset $4`,
     [hidden, pattern, limit, offset],
   );
 }
 
-export async function hashtagPosts(tag: string, limit: number, offset: number) {
+export async function hashtagPosts(tag: string, limit: number, offset: number, hidden: string[]) {
+  if (!/^[a-z0-9_]{2,50}$/i.test(tag)) return [];
   return q(
-    `select ${POST_COLUMNS} ${FROM_POSTS} where p.content ilike $1 and p.parent_post_id is null
-     order by p.created_at desc limit $2 offset $3`,
-    [`%#${escapeLike(tag)}%`, limit, offset],
+    `select ${POST_COLUMNS} ${FROM_POSTS} where p.status = 'published'
+     and p.parent_post_id is null and ${notHidden("p.author_id", 4)}
+     and p.content ~* $1
+     order by p.created_at desc, p.id desc limit $2 offset $3`,
+    [`(^|[^A-Za-z0-9_])#${tag}($|[^A-Za-z0-9_])`, limit, offset, hidden],
   );
 }
 
-export async function trendingHashtags(limit: number) {
+export async function trendingHashtags(limit: number, hidden: string[]) {
   return q<{ hashtag: string; post_count: number | string }>(
-    `select * from get_trending_hashtags($1::int)`,
-    [limit],
+    `select lower(t.tag[1]) as hashtag, count(distinct p.id) as post_count
+     from public.posts p
+     cross join lateral regexp_matches(p.content, '(?:^|[^A-Za-z0-9_])#([A-Za-z0-9_]{2,50})(?![A-Za-z0-9_])', 'g') as t(tag)
+     where p.status='published' and p.created_at > now()-interval '24 hours'
+       and ${notHidden("p.author_id",2)}
+     group by lower(t.tag[1]) order by post_count desc, hashtag asc limit $1`,
+    [limit, hidden],
   );
 }
 

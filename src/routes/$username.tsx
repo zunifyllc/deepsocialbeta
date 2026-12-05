@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/site";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useSuspenseQuery, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -17,9 +18,9 @@ import { useRelationshipState } from "@/components/profile/privacy-menu";
 export const Route = createFileRoute("/$username")({
   staticData: { sitemap: true },
   head: ({ params }: { params: { username: string } }) => ({
-    links: [{ rel: "canonical", href: `https://deepsocialbeta.vercel.app/${params.username}` }],
+    links: [{ rel: "canonical", href: `${SITE_URL}/${params.username}` }],
     meta: [
-      { property: "og:url", content: `https://deepsocialbeta.vercel.app/${params.username}` },
+      { property: "og:url", content: `${SITE_URL}/${params.username}` },
       { title: "Profile / DeepSocial" },
       { name: "description", content: "View profile on DeepSocial." },
       { property: "og:title", content: "Profile / DeepSocial" },

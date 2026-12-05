@@ -1,31 +1,11 @@
 import { Fragment } from "react";
 import { Link } from "@tanstack/react-router";
+import { tokenizePostText } from "@/lib/post-text";
 
-const HASHTAG_PATTERN = /(#[A-Za-z0-9_]{2,50})/g;
-
-/** Renders post text with #hashtags linked to the filtered explore feed. */
 export function PostContent({ content }: { content: string }) {
-  const parts = content.split(HASHTAG_PATTERN);
-
-  return (
-    <>
-      {parts.map((part, i) => {
-        if (i % 2 === 1) {
-          const tag = part.slice(1).toLowerCase();
-          return (
-            <Link
-              key={i}
-              to="/explore"
-              search={{ hashtag: tag }}
-              onClick={(e) => e.stopPropagation()}
-              className="text-primary hover:underline"
-            >
-              {part}
-            </Link>
-          );
-        }
-        return <Fragment key={i}>{part}</Fragment>;
-      })}
-    </>
-  );
+  return <>{tokenizePostText(content).map((part, i) => {
+    if(part.kind==="hashtag")return <Link key={i} to="/explore" search={{hashtag:part.text.slice(1).toLowerCase()}} onClick={e=>e.stopPropagation()} className="text-primary hover:underline">{part.text}</Link>;
+    if(part.kind==="mention")return <Link key={i} to="/$username" params={{username:part.text.slice(1).toLowerCase()}} onClick={e=>e.stopPropagation()} className="text-primary hover:underline">{part.text}</Link>;
+    return <Fragment key={i}>{part.text}</Fragment>;
+  })}</>;
 }

@@ -32,7 +32,7 @@ export async function uploadMediaFile(
 
   const endpoint = purpose === "avatars" ? "avatarImage" : purpose === "banners" ? "bannerImage" : "postImage";
   const uploaded = await uploadFiles(endpoint, { files: [file] });
-  const url = uploaded[0]?.url;
+  const url = uploaded[0]?.serverData?.url ?? uploaded[0]?.url;
   if (!url) throw new Error("UploadThing did not return a file URL");
   return url;
 }

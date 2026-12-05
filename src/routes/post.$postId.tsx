@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/site";
 import { useEffect } from "react";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
@@ -14,9 +15,9 @@ import { useServerFn } from "@tanstack/react-start";
 export const Route = createFileRoute("/post/$postId")({
   staticData: { sitemap: true },
   head: ({ params }: { params: { postId: string } }) => ({
-    links: [{ rel: "canonical", href: `https://deepsocialbeta.vercel.app/post/${params.postId}` }],
+    links: [{ rel: "canonical", href: `${SITE_URL}/post/${params.postId}` }],
     meta: [
-      { property: "og:url", content: `https://deepsocialbeta.vercel.app/post/${params.postId}` },
+      { property: "og:url", content: `${SITE_URL}/post/${params.postId}` },
       { title: "Post / DeepSocial" },
       { name: "description", content: "View post on DeepSocial." },
       { property: "og:title", content: "Post / DeepSocial" },

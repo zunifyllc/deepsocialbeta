@@ -64,7 +64,7 @@ export function PostComposer({
   const scheduleIso = scheduleValue ? localInputToIso(scheduleValue) : null;
   const scheduleValid = !scheduleValue || isValidScheduleTime(scheduleValue);
   const canSubmit =
-    content.trim().length > 0 &&
+    (content.trim().length > 0 || media.some(item => !!item.path)) &&
     content.length <= 280 &&
     !isUploading &&
     !isSubmitting &&

@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/site";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
@@ -21,9 +22,9 @@ export const Route = createFileRoute("/search")({
   staticData: { sitemap: true },
   validateSearch: zodValidator(searchSchema),
   head: () => ({
-    links: [{ rel: "canonical", href: "https://deepsocialbeta.vercel.app/search" }],
+    links: [{ rel: "canonical", href: `${SITE_URL}/search` }],
     meta: [
-      { property: "og:url", content: "https://deepsocialbeta.vercel.app/search" },
+      { property: "og:url", content: `${SITE_URL}/search` },
       { title: "Search / DeepSocial" },
       { name: "description", content: "Search posts and people across DeepSocial." },
       { property: "og:title", content: "Search / DeepSocial" },
@@ -53,7 +54,7 @@ function SearchPage() {
   const activeTab = (TABS as readonly string[]).includes(tab) ? tab : "top";
   const safePage = Math.max(0, Math.min(50, page));
 
-  const { data, isFetching } = useQuery({
+  const { data, isFetching, isError, refetch } = useQuery({
     queryKey: ["search", query, activeTab, safePage],
     queryFn: () =>
       searchAll({
@@ -108,6 +109,7 @@ function SearchPage() {
         </div>
       )}
 
+      {query && isError && <div role="alert" className="p-8 text-center text-muted-foreground">Search could not load. <button className="text-primary underline" onClick={() => void refetch()}>Try again</button></div>}
       {query && data && (
         <>
           {activeTab === "people" ? (
