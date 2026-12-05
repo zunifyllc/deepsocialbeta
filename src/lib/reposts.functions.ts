@@ -24,6 +24,7 @@ export const toggleRepost = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
+    await (await import("./neon/safety.server")).consumeSocialQuota(context.userId,"repost");
     const W = await import("./neon/writes.server");
     await W.ensureActor(context.userId);
     const target = await W.postAuthor(data.postId);

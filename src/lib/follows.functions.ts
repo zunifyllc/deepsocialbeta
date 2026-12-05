@@ -6,6 +6,7 @@ export const toggleFollow = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .validator((input) => z.object({ followingId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
+    await (await import("./neon/safety.server")).consumeSocialQuota(context.userId,"follow");
     const W = await import("./neon/writes.server");
     if (data.followingId === context.userId) throw new Error("Cannot follow yourself");
     await W.ensureActor(context.userId);

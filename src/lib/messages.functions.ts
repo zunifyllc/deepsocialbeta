@@ -33,6 +33,7 @@ export const startConversation = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .validator((input) => z.object({ userId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
+    await (await import("./neon/safety.server")).consumeSocialQuota(context.userId,"conversation");
     const W = await import("./neon/writes.server");
     if (data.userId === context.userId) throw new Error("You cannot message yourself");
     await W.ensureActor(context.userId);
@@ -53,6 +54,7 @@ export const sendMessage = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
+    await (await import("./neon/safety.server")).consumeSocialQuota(context.userId,"message");
     const [{ getConversationFor }, { assertNotBlocked }, W] = await Promise.all([
       import("./neon/features.server"),
       import("./privacy-helpers.server"),

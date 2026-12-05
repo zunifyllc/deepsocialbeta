@@ -8,6 +8,8 @@ export interface AdminUserRow {
   avatar_url: string | null;
   is_verified: boolean;
   created_at: string;
+  social_suspended?: boolean;
+  is_admin?: boolean;
 }
 
 export const ADMIN_USER_COLUMNS = "id, username, display_name, avatar_url, is_verified, created_at";

@@ -7,6 +7,7 @@ export const createPoll = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .validator((input) => z.object({ postId: z.string().uuid() }).merge(pollInputSchema).parse(input))
   .handler(async ({ data, context }) => {
+    await (await import("./neon/safety.server")).consumeSocialQuota(context.userId,"poll");
     const W = await import("./neon/writes.server");
     return { pollId: await W.createPoll(context.userId, data.postId, data.options, data.durationHours) };
   });
@@ -26,6 +27,7 @@ export const votePoll = createServerFn({ method: "POST" })
     z.object({ pollId: z.string().uuid(), optionId: z.string().uuid() }).parse(input),
   )
   .handler(async ({ data, context }) => {
+    await (await import("./neon/safety.server")).consumeSocialQuota(context.userId,"poll");
     const W = await import("./neon/writes.server");
     await W.ensureActor(context.userId);
     await W.votePoll(context.userId, data.pollId, data.optionId);
