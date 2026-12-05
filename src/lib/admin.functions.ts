@@ -47,3 +47,26 @@ export const unverifyUser = createServerFn({ method: "POST" })
     const W = await import("./neon/writes.server");
     return (await W.setVerified(data.userId, false)) as unknown as AdminUserRow;
   });
+
+/** Aggregate-only platform metrics, available to authenticated admins. */
+export const getAdminOverview = createServerFn({ method: "GET" })
+  .middleware([requireAuth])
+  .handler(async ({ context }) => {
+    const { hasAdminRole } = await import("./neon/features.server");
+    if (!(await hasAdminRole(context.userId))) throw new Error("Admins only");
+    const { one } = await import("./neon/core.server");
+    return await one<{
+      users: number; verified: number; posts: number; replies: number;
+      scheduled: number; likes: number; follows: number; reposts: number;
+      new_users_7d: number;
+    }>(`select
+      (select count(*)::int from public.profiles) as users,
+      (select count(*)::int from public.profiles where is_verified) as verified,
+      (select count(*)::int from public.posts where status='published' and parent_post_id is null) as posts,
+      (select count(*)::int from public.posts where status='published' and parent_post_id is not null) as replies,
+      (select count(*)::int from public.posts where status='scheduled') as scheduled,
+      (select count(*)::int from public.likes) as likes,
+      (select count(*)::int from public.follows) as follows,
+      (select count(*)::int from public.reposts) as reposts,
+      (select count(*)::int from public.profiles where created_at >= now()-interval '7 days') as new_users_7d`);
+  });
