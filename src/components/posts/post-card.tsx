@@ -19,6 +19,7 @@ import { PrivacyMenuItems, BlockConfirmDialog } from "@/components/profile/priva
 import { togglePinPost } from "@/lib/profiles.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { SITE_URL } from "@/lib/site";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -64,6 +65,19 @@ export function PostCard({
   const reposter = post.repost?.repostedBy;
   const isPinned = pinned || profile?.pinned_post_id === post.id;
 
+  const handleShare = async () => {
+    const url = `${SITE_URL}/post/${post.id}`;
+    if (post.status === "scheduled") return;
+    if (typeof navigator.share === "function") {
+      try { await navigator.share({ title: "DeepSocial post", url }); return; }
+      catch (err) { if ((err as Error).name === "AbortError") return; }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Post link copied");
+    } catch { toast.error("Could not copy the link"); }
+  };
+
   const handleTogglePin = async () => {
     try {
       const updated = await togglePin({ data: { postId: post.id } });
@@ -94,7 +108,7 @@ export function PostCard({
       )}
 
       {post.repost?.quote_content && (
-        <p className="mb-2 whitespace-pre-wrap pl-12 text-[15px] leading-normal">{post.repost.quote_content}</p>
+        <p className="mb-2 whitespace-pre-wrap pl-12 text-[15px] leading-normal"><PostContent content={post.repost.quote_content} /></p>
       )}
 
       <div className="flex gap-3">
@@ -233,7 +247,7 @@ export function PostCard({
 
             <BookmarkButton postId={post.id} {...(onBookmarkChange ? { onChange: onBookmarkChange } : {})} />
 
-            <button className="group flex items-center gap-2 transition-colors hover:text-primary">
+            <button type="button" aria-label="Share post" onClick={() => void handleShare()} disabled={post.status === "scheduled"} className="group flex items-center gap-2 transition-colors hover:text-primary disabled:opacity-50">
               <div className="rounded-full p-2 group-hover:bg-primary/10">
                 <Share className="h-4 w-4" />
               </div>

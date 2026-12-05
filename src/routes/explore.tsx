@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/site";
 import { createFileRoute } from "@tanstack/react-router";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
@@ -25,9 +26,9 @@ export const Route = createFileRoute("/explore")({
   validateSearch: zodValidator(searchSchema),
   loaderDeps: ({ search }) => ({ hashtag: search['hashtag'] }),
   head: () => ({
-    links: [{ rel: "canonical", href: "https://deepsocialbeta.vercel.app/explore" }],
+    links: [{ rel: "canonical", href: `${SITE_URL}/explore` }],
     meta: [
-      { property: "og:url", content: "https://deepsocialbeta.vercel.app/explore" },
+      { property: "og:url", content: `${SITE_URL}/explore` },
       { title: "Explore / DeepSocial" },
       { name: "description", content: "Discover public posts and trending hashtags on DeepSocial." },
       { property: "og:title", content: "Explore / DeepSocial" },

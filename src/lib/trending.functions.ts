@@ -15,7 +15,8 @@ export const getTrendingHashtags = createServerFn({ method: "GET" })
   .validator((input) => trendingSchema.parse(input ?? {}))
   .handler(async ({ data }): Promise<TrendingHashtag[]> => {
     const { trendingHashtags } = await import("./neon/features.server");
-    const rows = await trendingHashtags(data.limit);
+    const { getViewerHiddenAuthorIds } = await import("./privacy-helpers.server");
+    const rows = await trendingHashtags(data.limit, await getViewerHiddenAuthorIds());
     return rows.map((row) => ({
       hashtag: row.hashtag,
       post_count: Number(row.post_count),
@@ -32,9 +33,10 @@ export const getHashtagPosts = createServerFn({ method: "GET" })
   .validator((input) => hashtagSchema.parse(input ?? {}))
   .handler(async ({ data }): Promise<Post[]> => {
     const tag = data.hashtag.trim().replace(/^#/, "");
-    if (!tag) return [];
+    if (!/^[a-z0-9_]{2,50}$/i.test(tag)) return [];
 
     const { hashtagPosts } = await import("./neon/features.server");
-    const posts = await hashtagPosts(tag, data.limit, data.offset);
+    const { getViewerHiddenAuthorIds } = await import("./privacy-helpers.server");
+    const posts = await hashtagPosts(tag, data.limit, data.offset, await getViewerHiddenAuthorIds());
     return (posts ?? []) as unknown as Post[];
   });

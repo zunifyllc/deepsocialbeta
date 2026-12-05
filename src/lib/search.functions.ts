@@ -26,7 +26,7 @@ export const searchAll = createServerFn({ method: "GET" })
     const { searchUsers, searchPosts } = await import("./neon/features.server");
     const hidden = await getViewerHiddenAuthorIds();
     const [users, posts] = await Promise.all([
-      searchUsers(term, hidden, data.userLimit),
+      searchUsers(term.startsWith("@") && term.length > 1 ? term.slice(1) : term, hidden, data.userLimit),
       searchPosts(term, hidden, data.sort, data.postLimit, data.postOffset),
     ]);
 
