@@ -7,6 +7,7 @@ export const reportPost = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .validator((input) => z.object({postId:z.string().uuid(),reason,details:z.string().trim().max(500).default("")}).parse(input))
   .handler(async ({data,context}) => {
+    await (await import("./neon/safety.server")).consumeSocialQuota(context.userId,"report");
     const {one} = await import("./neon/core.server");
     const {getPublishedPostById} = await import("./neon/posts.server");
     const post = await getPublishedPostById(data.postId);
@@ -45,8 +46,10 @@ export const reviewPostReport = createServerFn({method:"POST"})
     const {hasAdminRole}=await import("./neon/features.server");
     if(!await hasAdminRole(context.userId))throw new Response("Forbidden",{status:403});
     const {one}=await import("./neon/core.server");
-    const updated=await one(`update public.post_reports set status=$2,reviewed_at=now(),reviewed_by=$3::uuid
-      where id=$1::uuid and status='pending' returning id`,[data.id,data.status,context.userId]);
+    const updated=await one(`with changed as (update public.post_reports set status=$2,reviewed_at=now(),reviewed_by=$3::uuid
+      where id=$1::uuid and status='pending' returning id)
+      insert into public.moderation_audit_log(actor_id,target_id,action)
+      select $3::uuid,id,case when $2='reviewed' then 'report_reviewed' else 'report_dismissed' end from changed returning id`,[data.id,data.status,context.userId]);
     if(!updated)throw new Error("Report already reviewed or unavailable");
     return {success:true};
   });

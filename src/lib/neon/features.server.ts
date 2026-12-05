@@ -312,9 +312,12 @@ export async function hasAdminRole(userId: string) {
 export async function listUsersNeon(opts: { search?: string | undefined; page: number; pageSize: number }) {
   const term = opts.search?.trim();
   return q(
-    `select id, username, display_name, avatar_url, is_verified, created_at from profiles
-     where ($1::text is null or username ilike $1 or display_name ilike $1)
-     order by created_at desc limit $2 offset $3`,
+    `select p.id,p.username,p.display_name,p.avatar_url,p.is_verified,p.created_at,
+       coalesce(s.active,false) as social_suspended,
+       exists(select 1 from public.user_roles r where r.user_id=p.id and r.role='admin') as is_admin
+     from public.profiles p left join public.social_suspensions s on s.user_id=p.id
+     where ($1::text is null or p.username ilike $1 or p.display_name ilike $1)
+     order by p.created_at desc,p.id desc limit $2 offset $3`,
     [term ? `%${escapeLike(term)}%` : null, opts.pageSize, opts.page * opts.pageSize],
   );
 }

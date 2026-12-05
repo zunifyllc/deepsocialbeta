@@ -6,6 +6,7 @@ import { ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/layout/app-shell";
 import { ModerationPanel } from "@/components/admin/moderation-panel";
+import { ModerationAudit, SuspensionControl } from "@/components/admin/safety-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -107,6 +108,7 @@ function AdminPage() {
             )}
           </section>
           <ModerationPanel />
+          <ModerationAudit />
           <div className="border-b border-border p-4">
             <h2 className="mb-3 text-lg font-bold">User management</h2>
             <Input
@@ -146,7 +148,9 @@ function AdminPage() {
                       {u.is_verified && <VerifiedTick />}
                     </Link>
                     <p className="truncate text-sm text-muted-foreground">@{u.username}</p>
+                    {u.social_suspended && <p className="text-xs text-destructive">Social activity suspended</p>}
                   </div>
+                  <SuspensionControl userId={u.id} username={u.username} active={!!u.social_suspended} isAdmin={!!u.is_admin} />
                   <Button
                     variant={u.is_verified ? "outline" : "default"}
                     className="rounded-full font-bold"

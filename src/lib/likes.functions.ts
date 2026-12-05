@@ -6,6 +6,7 @@ export const toggleLike = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .validator((input) => z.object({ postId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
+    await (await import("./neon/safety.server")).consumeSocialQuota(context.userId,"like");
     const W = await import("./neon/writes.server");
     await W.ensureActor(context.userId);
     const target = await W.postAuthor(data.postId);

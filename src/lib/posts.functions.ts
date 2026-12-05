@@ -135,6 +135,7 @@ export const createPost = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .validator((input) => createPostSchema.parse(input))
   .handler(async ({ data, context }) => {
+    await (await import("./neon/safety.server")).consumeSocialQuota(context.userId,"post");
     const W = await import("./neon/writes.server");
     await W.ensureActor(context.userId);
     if (data.scheduledAt) assertFutureSchedule(data.scheduledAt);
@@ -159,6 +160,7 @@ export const editPost = createServerFn({ method: "POST" })
     z.object({ postId: z.string().uuid(), newContent: z.string().min(1).max(280) }).parse(input),
   )
   .handler(async ({ data, context }) => {
+    await (await import("./neon/safety.server")).consumeSocialQuota(context.userId,"post");
     const W = await import("./neon/writes.server");
     return (await W.editPost(context.userId, data.postId, data.newContent)) as unknown as Post;
   });
@@ -196,6 +198,7 @@ export const publishNow = createServerFn({ method: "POST" })
   .middleware([requireAuth])
   .validator((input) => z.object({ postId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
+    await (await import("./neon/safety.server")).consumeSocialQuota(context.userId,"post");
     const W = await import("./neon/writes.server");
     await W.publishNow(context.userId, data.postId);
     return { success: true };
@@ -223,6 +226,7 @@ export const updateScheduledPost = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ data, context }) => {
+    await (await import("./neon/safety.server")).consumeSocialQuota(context.userId,"post");
     const W = await import("./neon/writes.server");
     if (data.scheduledAt) assertFutureSchedule(data.scheduledAt);
     return (await W.updateScheduledPost(context.userId, data.postId, data)) as unknown as Post;
