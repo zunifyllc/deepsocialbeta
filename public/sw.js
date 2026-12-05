@@ -5,8 +5,8 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   const url = new URL(request.url);
   if (request.method !== "GET" || request.mode !== "navigate" || url.origin !== self.location.origin || url.pathname.startsWith("/api/")) return;
-  event.respondWith(fetch(request).catch(() => new Response(
+  event.respondWith(fetch(request, {cache: "no-store"}).catch(() => new Response(
     '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>DeepSocial – Offline</title><body style="background:#080b12;color:white;font:16px system-ui;padding:2rem"><h1>You are offline</h1><p>Reconnect to the internet and reopen DeepSocial. Your private content is not stored offline.</p><p><a href="/" style="color:#39a9f5">Try again</a></p></body></html>',
-    {status:503,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}}
+    {status:200,headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-store"}}
   )));
 });
