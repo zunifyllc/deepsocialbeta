@@ -8,16 +8,16 @@ import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { getAllUsers, getMyAdminStatus, unverifyUser, verifyUser } from "@/lib/admin.functions";
+import { getAllUsers, getAdminOverview, getMyAdminStatus, unverifyUser, verifyUser } from "@/lib/admin.functions";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   staticData: { sitemap: false },
   head: () => ({
     meta: [
-      { title: "Admin · Verification — DeepSocial" },
-      { name: "description", content: "Grant or remove verified badges on DeepSocial profiles." },
+      { title: "Admin · Dashboard — DeepSocial" },
+      { name: "description", content: "Manage users, verification badges and platform analytics." },
       { property: "og:title", content: "Admin · Verification — DeepSocial" },
-      { property: "og:description", content: "Grant or remove verified badges on DeepSocial profiles." },
+      { property: "og:description", content: "Manage users, verification badges and platform analytics." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -35,10 +35,13 @@ function VerifiedTick() {
 
 function AdminPage() {
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(0);
+  const pageSize = 25;
   const debounced = useDebouncedValue(search, 300);
   const queryClient = useQueryClient();
 
   const fetchStatus = useServerFn(getMyAdminStatus);
+  const fetchOverview = useServerFn(getAdminOverview);
   const fetchUsers = useServerFn(getAllUsers);
   const verify = useServerFn(verifyUser);
   const unverify = useServerFn(unverifyUser);
@@ -48,9 +51,16 @@ function AdminPage() {
     queryFn: () => fetchStatus({}),
   });
 
-  const { data: users, isLoading } = useQuery({
-    queryKey: ["admin-users", debounced],
-    queryFn: () => fetchUsers({ data: { search: debounced || undefined, page: 0, pageSize: 25 } }),
+  const { data: overview, isError: overviewError, isLoading: overviewLoading } = useQuery({
+    queryKey: ["admin-overview"],
+    queryFn: () => fetchOverview({}),
+    enabled: status?.isAdmin === true,
+    staleTime: 30_000,
+  });
+
+  const { data: users, isLoading, isError: usersError } = useQuery({
+    queryKey: ["admin-users", debounced, page],
+    queryFn: () => fetchUsers({ data: { search: debounced || undefined, page, pageSize } }),
     enabled: status?.isAdmin === true,
   });
 
@@ -60,6 +70,7 @@ function AdminPage() {
     onSuccess: (row) => {
       toast.success(row.is_verified ? `@${row.username} is now verified` : `@${row.username} is no longer verified`);
       queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+      queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
     },
     onError: () => toast.error("Could not update verification"),
   });
@@ -68,7 +79,7 @@ function AdminPage() {
     <AppShell>
       <div className="sticky top-0 z-10 flex items-center gap-3 border-b border-border bg-background/80 px-4 py-3 backdrop-blur-md">
         <ShieldCheck className="h-5 w-5 text-primary" />
-        <h1 className="text-xl font-bold">Verification admin</h1>
+        <h1 className="text-xl font-bold">Admin dashboard</h1>
       </div>
 
       {statusLoading ? (
@@ -77,10 +88,28 @@ function AdminPage() {
         <p className="p-6 text-muted-foreground">You don’t have access to this page.</p>
       ) : (
         <>
+          <section aria-label="Platform analytics" className="border-b border-border p-4">
+            <h2 className="mb-3 text-lg font-bold">Platform overview</h2>
+            {overviewLoading ? <p className="text-sm text-muted-foreground">Loading analytics…</p> : overviewError || !overview ? <p role="alert" className="text-sm text-destructive">Analytics could not be loaded.</p> : (
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {([
+                  ["Users", overview.users], ["Verified users", overview.verified], ["New users · 7 days", overview.new_users_7d],
+                  ["Published posts", overview.posts], ["Replies", overview.replies], ["Scheduled posts", overview.scheduled],
+                  ["Likes", overview.likes], ["Follows", overview.follows], ["Reposts", overview.reposts],
+                ] as const).map(([label, value]) => (
+                  <div key={label} className="rounded-xl border border-border p-3">
+                    <p className="text-xs text-muted-foreground">{label}</p>
+                    <p className="mt-1 text-xl font-bold tabular-nums">{value.toLocaleString()}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
           <div className="border-b border-border p-4">
+            <h2 className="mb-3 text-lg font-bold">User management</h2>
             <Input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => { setSearch(e.target.value); setPage(0); }}
               placeholder="Search users by name or @username"
               className="rounded-full"
             />
@@ -88,6 +117,8 @@ function AdminPage() {
 
           {isLoading ? (
             <p className="p-6 text-muted-foreground">Loading users…</p>
+          ) : usersError ? (
+            <p role="alert" className="p-6 text-destructive">Users could not be loaded.</p>
           ) : !users?.length ? (
             <p className="p-6 text-muted-foreground">No users found.</p>
           ) : (
@@ -126,6 +157,11 @@ function AdminPage() {
               ))}
             </ul>
           )}
+          <nav aria-label="User list pagination" className="flex items-center justify-between border-t border-border p-4">
+            <Button variant="outline" disabled={page === 0 || isLoading} onClick={() => setPage((p) => Math.max(0, p - 1))}>Previous</Button>
+            <span className="text-sm text-muted-foreground">Page {page + 1}</span>
+            <Button variant="outline" disabled={isLoading || usersError || (users?.length ?? 0) < pageSize} onClick={() => setPage((p) => p + 1)}>Next</Button>
+          </nav>
         </>
       )}
     </AppShell>
