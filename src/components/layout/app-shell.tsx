@@ -11,7 +11,7 @@ interface AppShellProps {
 
 export function AppShell({ children, hideRightSidebar = false }: AppShellProps) {
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="min-h-screen bg-muted/40 text-foreground">
       <div className="mx-auto flex min-h-screen w-full max-w-[1440px]">
         {/* The desktop rail occupies its own flex column. Never offset main
             again with margin-left: that used to double-count the sidebar. */}
@@ -20,7 +20,7 @@ export function AppShell({ children, hideRightSidebar = false }: AppShellProps) 
           <MobileNav />
         </header>
 
-        <main id="main-content" className="min-w-0 flex-1 border-x border-border pb-16 md:pb-0">
+        <main id="main-content" className="min-w-0 flex-1 border-x border-border bg-background pb-16 md:pb-0">
           {children}
           <LegalLinks />
         </main>

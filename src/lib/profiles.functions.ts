@@ -16,7 +16,7 @@ export interface Profile {
   pinned_post_id: string | null;
   is_verified: boolean;
   accent_color: string;
-  theme_mode: "dark" | "black";
+  theme_mode: "light" | "dim" | "dark" | "black";
   created_at: string;
   updated_at: string;
   /** Set when a hard block hides this profile from the current viewer. */
@@ -43,7 +43,7 @@ const profileSchema = z.object({
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/, "Accent color must be a hex value like #1d9bf0")
     .optional(),
-  theme_mode: z.enum(["dark", "black"]).optional(),
+  theme_mode: z.enum(["light", "dim", "dark", "black"]).optional(),
 });
 
 export const getProfileByUsername = createServerFn({ method: "GET" })
@@ -95,7 +95,7 @@ export const updateProfile = createServerFn({ method: "POST" })
     if ("avatar_url" in data) update["avatar_url"] = data.avatar_url ?? null;
     if ("banner_url" in data) update["banner_url"] = data.banner_url ?? null;
     if (data.accent_color) update["accent_color"] = data.accent_color.toLowerCase();
-    if (data.theme_mode) update["theme_mode"] = data.theme_mode;
+    if (data.theme_mode) update["theme_mode"] = data.theme_mode==="dim"?"dim":"light";
 
     const W = await import("./neon/writes.server");
     await W.ensureActor(context.userId);

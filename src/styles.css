@@ -61,76 +61,69 @@
   --color-sidebar-ring: var(--sidebar-ring);
 }
 
-/* X-inspired dark theme is the default app experience */
-.dark,
+/* Light is the default. Rectangular cards with gentle 6–12px corners. */
 :root {
-  --radius: 9999px;
-  --background: oklch(0 0 0);
-  --foreground: oklch(0.93 0 0);
-  --card: oklch(0 0 0);
-  --card-foreground: oklch(0.93 0 0);
-  --popover: oklch(0 0 0);
-  --popover-foreground: oklch(0.93 0 0);
-  --primary: oklch(0.69 0.14 238);
+  color-scheme: light;
+  --radius: 8px;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.23 0.025 255);
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.51 0.21 264);
   --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.22 0.01 248);
-  --secondary-foreground: oklch(0.93 0 0);
-  --muted: oklch(0.17 0.01 248);
-  --muted-foreground: oklch(0.64 0.02 248);
-  --accent: oklch(0.22 0.01 248);
-  --accent-foreground: oklch(0.93 0 0);
-  --destructive: oklch(0.62 0.21 25);
+  --secondary: oklch(0.95 0.012 250);
+  --secondary-foreground: oklch(0.30 0.03 255);
+  --muted: oklch(0.96 0.012 250);
+  --muted-foreground: oklch(0.47 0.025 255);
+  --accent: oklch(0.95 0.027 253);
+  --accent-foreground: oklch(0.36 0.15 260);
+  --destructive: oklch(0.50 0.19 25);
   --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0.24 0.01 248);
-  --input: oklch(0.22 0.01 248);
-  --ring: oklch(0.69 0.14 238);
-  --chart-1: oklch(0.69 0.14 238);
-  --chart-2: oklch(0.55 0.15 162);
-  --chart-3: oklch(0.75 0.16 85);
-  --chart-4: oklch(0.65 0.22 300);
-  --chart-5: oklch(0.62 0.21 25);
-  --sidebar: oklch(0 0 0);
-  --sidebar-foreground: oklch(0.93 0 0);
-  --sidebar-primary: oklch(0.69 0.14 238);
-  --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.17 0.01 248);
-  --sidebar-accent-foreground: oklch(0.93 0 0);
-  --sidebar-border: oklch(0.24 0.01 248);
-  --sidebar-ring: oklch(0.69 0.14 238);
+  --border: oklch(0.90 0.012 250);
+  --input: oklch(0.86 0.015 250);
+  --ring: var(--primary);
+  --chart-1: var(--primary);
+  --chart-2: oklch(0.52 0.13 162);
+  --chart-3: oklch(0.64 0.14 75);
+  --chart-4: oklch(0.55 0.18 300);
+  --chart-5: var(--destructive);
+  --sidebar: var(--background);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--accent);
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
 }
-
+.dark {
+  color-scheme: dark;
+  --background: oklch(0.23 0.025 255);
+  --foreground: oklch(0.96 0.008 250);
+  --card: oklch(0.26 0.025 255);
+  --popover: oklch(0.27 0.025 255);
+  --secondary: oklch(0.31 0.025 255);
+  --secondary-foreground: var(--foreground);
+  --muted: oklch(0.28 0.025 255);
+  --muted-foreground: oklch(0.76 0.025 250);
+  --accent: oklch(0.34 0.04 255);
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(0.72 0.15 25);
+  --destructive-foreground: oklch(0.19 0.025 255);
+  --border: oklch(0.36 0.025 255);
+  --input: oklch(0.40 0.025 255);
+}
 @layer base {
-  * {
-    border-color: var(--color-border);
-  }
-
-  body {
-    background-color: var(--color-background);
-    color: var(--color-foreground);
-  }
+  * { border-color: var(--color-border); }
+  body { background-color: var(--color-background); color: var(--color-foreground); }
+  ::selection { background: var(--accent); color: var(--accent-foreground); }
 }
-
-/*
- * Personalization layer.
- *
- * The accent color is written as an inline `--primary` override on <html> by
- * the theme provider (see src/hooks/use-theme.tsx), so every `bg-primary`,
- * `text-primary`, and `border-primary` utility follows the user's choice.
- *
- * `theme-black` is the true-black (OLED) variant: pure black surfaces with
- * darker borders than the default dark theme.
- */
-.theme-black {
-  --background: oklch(0 0 0);
-  --card: oklch(0 0 0);
-  --popover: oklch(0.05 0 0);
-  --secondary: oklch(0.14 0 0);
-  --muted: oklch(0.11 0 0);
-  --muted-foreground: oklch(0.6 0 0);
-  --accent: oklch(0.14 0 0);
-  --border: oklch(0.16 0 0);
-  --input: oklch(0.16 0 0);
-  --sidebar: oklch(0 0 0);
-  --sidebar-accent: oklch(0.11 0 0);
-  --sidebar-border: oklch(0.16 0 0);
+/* Legacy pill classes on controls, not avatars, progress indicators or status dots.
+   Keep truly circular media and icon-only controls where intentional. */
+@layer utilities {
+  :is(button,a,input,textarea,select,[role="button"]).rounded-full { border-radius: 8px; }
+  :is(section,article,form,fieldset).rounded-full { border-radius: 10px; }
+  [data-testid="desktop-sidebar"] { scrollbar-width:none; }
 }

@@ -134,13 +134,13 @@ function EditProfilePage() {
         <Button
           onClick={handleSave}
           disabled={isLoading || isUploading}
-          className="rounded-full bg-foreground px-5 font-bold text-background hover:bg-foreground/90"
+          className="rounded-md bg-primary px-5 font-bold text-primary-foreground hover:bg-primary/90"
         >
           {isUploading ? "Uploading..." : isLoading ? "Saving..." : "Save"}
         </Button>
       </div>
 
-      <div className="relative h-40 bg-muted">
+      <div className="relative h-40 bg-gradient-to-br from-primary/15 via-accent to-muted">
         {bannerUrl && <img src={bannerUrl} alt="" className="h-full w-full object-cover" />}
         <button
           onClick={() => bannerInputRef.current?.click()}
@@ -151,8 +151,8 @@ function EditProfilePage() {
         <input ref={bannerInputRef} type="file" accept="image/*" className="hidden" onChange={handleBannerChange} />
       </div>
 
-      <div className="relative px-4 pb-4">
-        <div className="absolute -top-16 left-4 h-32 w-32 overflow-hidden rounded-full border-4 border-background bg-muted">
+      <div className="flow-root px-4 pb-4 sm:px-6">
+        <div className="relative -mt-12 h-28 w-28 overflow-hidden rounded-xl border-4 border-background bg-muted shadow-sm">
           {avatarUrl ? (
             <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
           ) : (
@@ -162,7 +162,7 @@ function EditProfilePage() {
           )}
           <button
             onClick={() => avatarInputRef.current?.click()}
-            className="absolute inset-0 flex items-center justify-center bg-black/50 text-white opacity-0 transition-opacity hover:opacity-100"
+            className="absolute inset-0 flex items-center justify-center bg-black/50 text-white opacity-100 transition-opacity sm:opacity-0 sm:hover:opacity-100"
           >
             <Camera className="h-6 w-6" />
           </button>
@@ -170,7 +170,7 @@ function EditProfilePage() {
         </div>
       </div>
 
-      <div className="mt-20 space-y-6 px-4">
+      <div className="space-y-5 px-4 pb-6 sm:px-6">
         {message && <p className="text-sm text-muted-foreground">{message}</p>}
 
         <div className="space-y-2">
