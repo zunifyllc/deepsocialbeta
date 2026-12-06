@@ -18,6 +18,7 @@ export interface Post {
   content: string;
   parent_post_id: string | null;
   media_urls: string[] | null;
+  video_urls?: string[];
   like_count: number;
   reply_count: number;
   repost_count: number;
@@ -51,7 +52,7 @@ const createPostSchema = z.object({
   mediaUrls: z.array(z.string().min(1).max(500)).max(4).default([]),
   poll: pollInputSchema.optional(),
   scheduledAt: z.string().datetime().nullable().optional(),
-}).refine(data => data.content.length > 0 || data.mediaUrls.length > 0, "Add text or an image.");
+}).refine(data => data.content.length > 0 || data.mediaUrls.length > 0, "Add text, an image or a video.");
 
 /** Post reads and mute/block lists are served from Neon. */
 async function readers() {
@@ -220,7 +221,7 @@ export const updateScheduledPost = createServerFn({ method: "POST" })
     z
       .object({
         postId: z.string().uuid(),
-        content: z.string().min(1).max(280).optional(),
+        content: z.string().trim().max(280).optional(),
         mediaUrls: z.array(z.string().min(1).max(500)).max(4).optional(),
         scheduledAt: z.string().datetime().optional(),
       })
@@ -230,11 +231,13 @@ export const updateScheduledPost = createServerFn({ method: "POST" })
     await (await import("./neon/safety.server")).consumeSocialQuota(context.userId,"post");
     const W = await import("./neon/writes.server");
     if (data.scheduledAt) assertFutureSchedule(data.scheduledAt);
-    if (data.mediaUrls !== undefined) {
+    if (data.mediaUrls !== undefined || data.content !== undefined) {
       await W.requireOwnScheduledPost(context.userId, data.postId);
       const { one } = await import("./neon/core.server");
-      const existing = await one<{media_urls:string[]}>(`select media_urls from public.posts where id=$1::uuid and author_id=$2::uuid`, [data.postId,context.userId]);
-      await (await import("./neon/post-media.server")).assertPostMediaOwned(context.userId,data.mediaUrls,existing?.media_urls??[]);
+      const existing = await one<{media_urls:string[];content:string}>(`select media_urls,content from public.posts where id=$1::uuid and author_id=$2::uuid`, [data.postId,context.userId]);
+      const attachments=data.mediaUrls??existing?.media_urls??[];
+      if(!(data.content??existing?.content??"").trim()&&!attachments.length)throw new Error("Add text or media.");
+      if(data.mediaUrls!==undefined)await (await import("./neon/post-media.server")).assertPostMediaOwned(context.userId,data.mediaUrls,existing?.media_urls??[]);
     }
     return (await W.updateScheduledPost(context.userId, data.postId, data)) as unknown as Post;
   });

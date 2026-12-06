@@ -122,7 +122,7 @@ function ScheduledPostsPage() {
 
               {post.media_urls && post.media_urls.length > 0 && (
                 <div className="mt-3">
-                  <MediaGrid media={post.media_urls} />
+                  <MediaGrid media={post.media_urls} videoUrls={post.video_urls} />
                 </div>
               )}
 

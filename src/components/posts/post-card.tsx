@@ -218,7 +218,7 @@ export function PostCard({
           </p>
 
 
-          {post.media_urls && post.media_urls.length > 0 && <MediaGrid media={post.media_urls} />}
+          {post.media_urls && post.media_urls.length > 0 && <MediaGrid media={post.media_urls} videoUrls={post.video_urls} />}
 
           {poll && <PollCard pollId={poll.id} />}
 

@@ -2,6 +2,7 @@
 // the UPLOADTHING_TOKEN to browsers.
 import { createUploadthing, UploadThingError, UTApi } from "uploadthing/server";
 import type { FileRouter } from "uploadthing/server";
+import { validatePostVideo } from "./video-rules";
 
 const f = createUploadthing();
 
@@ -41,7 +42,28 @@ function createImageUploader(purpose: UploadPurpose) {
     });
 }
 
+const postVideo = f({video:{maxFileSize:"32MB",maxFileCount:1}}, {awaitServerData:true})
+ .middleware(async({req,files})=>{
+   const {getSessionUserId}=await import("./auth.server");
+   const userId=await getSessionUserId(req.headers);
+   if(!userId)throw new UploadThingError("Unauthorized");
+   if(files.length!==1||!files[0])throw new UploadThingError("Choose one video");
+   const error=validatePostVideo(files[0]);
+   if(error)throw new UploadThingError(error);
+   // Bound upload authorizations as well as publish requests using the post quota.
+   try {await (await import("./neon/safety.server")).consumeSocialQuota(userId,"post");}
+   catch {throw new UploadThingError("Video upload unavailable. Try again later.");}
+   return {userId};
+ })
+ .onUploadComplete(async({metadata,file})=>{
+   const {q}=await import("./neon/core.server");
+   await q(`insert into public.media_assets(file_key,owner_id,public_url,purpose,media_kind)
+     values($1,$2::uuid,$3,'media','video') on conflict(file_key) do nothing`,[file.key,metadata.userId,file.ufsUrl]);
+   return {url:file.ufsUrl};
+ });
+
 export const uploadRouter = {
+  postVideo,
   postImage: createImageUploader("media"),
   avatarImage: createImageUploader("avatars"),
   bannerImage: createImageUploader("banners"),

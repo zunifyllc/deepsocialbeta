@@ -7,6 +7,7 @@ export const POST_COLUMNS = `
   p.content,
   p.parent_post_id,
   coalesce(p.media_urls, '{}'::text[]) as media_urls,
+  array(select m.public_url from public.media_assets m where m.public_url=any(p.media_urls) and m.media_kind='video' and m.owner_id=p.author_id) as video_urls,
   p.like_count,
   p.reply_count,
   p.repost_count,
