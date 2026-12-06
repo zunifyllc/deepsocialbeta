@@ -1,4 +1,5 @@
 import { type ReactNode } from "react";
+import { LegalLinks } from "@/components/layout/legal-links";
 import { Sidebar } from "./sidebar";
 import { RightSidebar } from "./right-sidebar";
 import { MobileNav } from "./mobile-nav";
@@ -21,6 +22,7 @@ export function AppShell({ children, hideRightSidebar = false }: AppShellProps) 
 
         <main id="main-content" className="min-w-0 flex-1 border-x border-border pb-16 md:pb-0">
           {children}
+          <LegalLinks />
         </main>
 
         {!hideRightSidebar && (

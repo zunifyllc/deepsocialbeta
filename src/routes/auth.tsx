@@ -201,8 +201,9 @@ function AuthPage() {
         </div>
 
         <p className="text-center text-xs text-muted-foreground">
-          By signing up, you agree to our Terms of Service and Privacy Policy.
+          By signing up, you agree to our <Link to="/terms" className="text-primary hover:underline">Terms of Service</Link> and acknowledge our <Link to="/privacy" className="text-primary hover:underline">Privacy Policy</Link>.
         </p>
+        <div className="flex flex-wrap justify-center gap-3 text-xs text-muted-foreground"><Link to="/help">Help Center</Link><Link to="/community-guidelines">Community Guidelines</Link><Link to="/cookies">Cookie Policy</Link><Link to="/contact">Contact</Link></div>
       </div>
     </div>
   );

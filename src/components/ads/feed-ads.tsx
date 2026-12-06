@@ -2,10 +2,9 @@ import { useEffect, useState } from "react";
 import { feedAdSizesAfter, type FeedAdSize } from "@/lib/feed-ad-plan";
 import { SITE_URL } from "@/lib/site";
 
-// Publisher-supplied spot 6156465 is provisionally assigned to the 300x250 slot.
-// The publisher must confirm its size and supply a separate 320x50 spot.
+// Publisher-supplied 300x100 small spot and provisional 300x250 rectangle spot.
 const configs = {
- small: {width:320,height:50,spot:import.meta.env["VITE_ONCLICKA_SMALL_BANNER_ID"]},
+ small: {width:300,height:100,spot:"6156466"},
  rectangle: {width:300,height:250,spot:"6156465"}
 } as const;
 
@@ -27,7 +26,7 @@ function OnClickABanner({size,position}:{size:FeedAdSize;position:number}) {
    // Do not generate publisher traffic from previews or local development.
    setLive(window.location.origin===SITE_URL);
  },[]);
- if(!spot || (size==="small" && spot===configs.rectangle.spot))return null;
+ if(!spot || !live || (size==="small" && spot===configs.rectangle.spot))return null;
  return <aside aria-label="Advertisement" data-testid={`feed-ad-${size}-${position}`} className="flex flex-col items-center border-b border-border py-3">
    <span className="mb-1 text-[10px] uppercase tracking-wide text-muted-foreground">Advertisement</span>
    {live && <iframe title={`OnClickA ${config.width} × ${config.height} advertisement`} srcDoc={bannerDocument(spot)}

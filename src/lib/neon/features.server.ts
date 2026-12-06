@@ -96,6 +96,7 @@ export async function listNotifications(
   return q(
     `${NOTIF_SELECT} where n.user_id = $1::uuid and ${notHidden("n.actor_id", 2)}
        and ($3::text is null or n.type = $3)
+       and (n.post_id is null or (po.status=\'published\' and ${notHidden("po.author_id", 2)}))
      order by n.created_at desc limit $4 offset $5`,
     [userId, hidden, opts.type ?? null, opts.limit, opts.offset ?? 0],
   );
