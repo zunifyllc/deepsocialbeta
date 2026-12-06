@@ -1,11 +1,13 @@
 import { Fragment } from "react";
 import { FeedAdsAfter } from "@/components/ads/feed-ads";
 import { SITE_URL } from "@/lib/site";
-import { createFileRoute } from "@tanstack/react-router";
+import { Link, createFileRoute } from "@tanstack/react-router";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
 import { zodValidator, fallback } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { AppShell } from "@/components/layout/app-shell";
+import { SearchBox } from "@/components/search/search-box";
+import { Users } from "lucide-react";
 import { PostCard } from "@/components/posts/post-card";
 import { getFeed, deletePost } from "@/lib/posts.functions";
 import { getHashtagPosts } from "@/lib/trending.functions";
@@ -62,7 +64,8 @@ function ExplorePage() {
   return (
     <AppShell>
       <div className="sticky top-0 z-10 border-b border-border bg-background/80 px-4 py-3 backdrop-blur-md">
-        <h1 className="text-xl font-bold">{tag ? `Posts with #${tag}` : "Explore"}</h1>
+        <div className="mb-3 flex items-center justify-between gap-2"><h1 className="text-xl font-bold">{tag ? `Posts with #${tag}` : "Explore"}</h1><Link to="/search" search={{q:"",tab:"people",page:0}} className="flex shrink-0 items-center gap-1 rounded-full border border-border px-3 py-2 text-sm font-semibold hover:bg-accent"><Users className="h-4 w-4"/>Find people</Link></div>
+        <SearchBox />
       </div>
 
       <div>
