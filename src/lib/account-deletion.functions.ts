@@ -2,7 +2,7 @@ import {createServerFn} from "@tanstack/react-start";
 import {z} from "zod";
 import {requireAuth} from "@/lib/auth-middleware";
 
-export type DeletionRequest={status:"pending"|"in_review"|"cancelled";requested_at:string;updated_at:string};
+export type DeletionRequest={status:"pending"|"in_review"|"cancelled"|"processing";requested_at:string;updated_at:string};
 export const getMyDeletionRequest=createServerFn({method:"GET"}).middleware([requireAuth]).handler(async({context})=>{
  const {one}=await import("./neon/core.server");
  return one<DeletionRequest>("select status,requested_at,updated_at from public.account_deletion_requests where user_id=$1::uuid",[context.userId]);
@@ -33,7 +33,7 @@ export const listDeletionRequests=createServerFn({method:"GET"}).middleware([req
  const {q}=await import("./neon/core.server");
  return q<DeletionRequest&{user_id:string;username:string;erasure_state:string|null}>(`select r.user_id,r.status,r.requested_at,r.updated_at,p.username,j.state as erasure_state
  from public.account_deletion_requests r join public.profiles p on p.id=r.user_id left join public.account_erasure_jobs j on j.user_id=r.user_id
- where r.status in ('pending','in_review') order by r.requested_at,r.user_id limit 26 offset $1`,[data.page*25]);
+ where r.status in ('pending','in_review','processing') order by r.requested_at,r.user_id limit 26 offset $1`,[data.page*25]);
 });
 export const reviewDeletionRequest=createServerFn({method:"POST"}).middleware([requireAuth])
  .validator(input=>z.object({userId:z.string().uuid()}).parse(input))
@@ -67,7 +67,7 @@ export const getDeletionImpact=createServerFn({method:"GET"}).middleware([requir
  (select count(*)::int from public.media_assets where owner_id=$1::uuid) as uploads,
  (select count(*)::int from public.posts p cross join lateral unnest(p.media_urls) m(url) where p.author_id=$1::uuid and m.url !~* '^https?://') as legacy_media_refs,
  exists(select 1 from public.user_roles where user_id=$1::uuid and role='admin') as is_admin
- where exists(select 1 from public.account_deletion_requests where user_id=$1::uuid and status in ('pending','in_review'))`,[data.userId]);
+ where exists(select 1 from public.account_deletion_requests where user_id=$1::uuid and status in ('pending','in_review','processing'))`,[data.userId]);
  if(!result)throw new Error("No active deletion request.");
  return result;
  });

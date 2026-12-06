@@ -29,7 +29,8 @@ async function main(){
  if(!Array.isArray(endpointData.endpoints)||!endpointData.endpoints.some(e=>typeof e.host==="string"&&e.host.replace("-pooler.",".")===host(appUrl)))throw Error("Database host does not match verified branch endpoint.");
  await app`select public.prepare_account_erasure(${target}::uuid)`;
  // Prepare is durable and denies new app sessions. Resume if the provider fails.
- if(identity.auth_exists){
+ const [currentIdentity]=await auth`select exists(select 1 from neon_auth."user" where id::text=${target}) as auth_exists`;
+ if(currentIdentity.auth_exists){
   const result=await fetch("https://console.neon.tech/api/v2/projects/"+project+"/branches/"+branch+"/auth/users/"+target,{method:"DELETE",headers:{Authorization:"Bearer "+apiKey},signal:AbortSignal.timeout(15000)});
   if(!result.ok)throw Error("Managed Auth deletion not confirmed; job remains prepared for review.");
  }

@@ -3,7 +3,7 @@
 ## Operator erasure
 The app accepts requests and administrator review. A separate offline worker supports eligible reviewed requests only. It defaults to a read-only dry run. It refuses administrators, missing/revoked reviews, legacy identity, any external media, shared threads/conversations and shared engagement requiring counter reconciliation. Complex cases still require a reviewed manual cleanup. Do not claim all accounts can be erased automatically.
 
-Install docs/migrations/account-erasure.sql in the target database before deploying the session lock. No data is deleted by migration. A prepared job blocks future app authentication and profile recreation. Review the request and verify the person's identity and retention requirements before executing. Keep provider credentials out of the app and source; use an appropriately scoped operator credential. Use Node 24 with existing dependencies:
+Install docs/migrations/account-erasure.sql in the target database before deploying the session lock. No data is deleted by migration. A prepared job sets the request to processing (no cancellation once irreversible work starts), blocks future app authentication and profile recreation. Review the request and verify the person's identity and retention requirements before executing. Keep provider credentials out of the app and source; use an appropriately scoped operator credential. Use Node 24 with existing dependencies:
 
     node scripts/account-erasure.mjs --user-id=<uuid>
 

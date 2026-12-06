@@ -6,13 +6,14 @@ create table if not exists public.account_erasure_jobs(
  completed_at timestamptz
 );
 revoke all on public.account_erasure_jobs from public;
+alter table public.account_deletion_requests drop constraint account_deletion_requests_status_check, add constraint account_deletion_requests_status_check check(status in ('pending','in_review','cancelled','processing'));
 
 -- Initial conservative automation: cases with shared data or external media must be reviewed manually.
 create or replace function public.account_erasure_blockers(target uuid) returns text[]
 language sql stable set search_path=public as $$
  select array_remove(array[
  case when not exists(select 1 from public.profiles where id=target) then 'missing profile' end,
- case when not exists(select 1 from public.account_deletion_requests r join public.user_roles ur on ur.user_id=r.reviewed_by and ur.role='admin' where r.user_id=target and r.status='in_review' and r.reviewed_by<>target) then 'administrator review required' end,
+ case when not exists(select 1 from public.account_deletion_requests r join public.user_roles ur on ur.user_id=r.reviewed_by and ur.role='admin' where r.user_id=target and (r.status='in_review' or (r.status='processing' and exists(select 1 from public.account_erasure_jobs j where j.user_id=target and j.state='prepared'))) and r.reviewed_by<>target) then 'administrator review required' end,
  case when exists(select 1 from public.user_roles where user_id=target and role='admin') then 'administrator account' end,
  case when exists(select 1 from public.posts child join public.posts parent on parent.id=child.parent_post_id where parent.author_id=target and child.author_id<>target) then 'other authors replies' end,
  case when exists(select 1 from public.conversations where target=any(participants)) or exists(select 1 from public.messages where sender_id=target) then 'conversation retention review' end,
@@ -32,6 +33,7 @@ begin
  problems:=public.account_erasure_blockers(target);
  if cardinality(problems)>0 then raise exception 'Erasure blocked: %',array_to_string(problems,', '); end if;
  insert into public.account_erasure_jobs(user_id) values(target) on conflict(user_id) do nothing;
+ update public.account_deletion_requests set status='processing',updated_at=now() where user_id=target and status='in_review';
  return 'prepared';
 end $$;
 

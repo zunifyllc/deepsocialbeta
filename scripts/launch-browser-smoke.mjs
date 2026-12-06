@@ -32,6 +32,8 @@ try{
  assert.equal(await frame.getAttribute("height"),"100");
  assert.match(await frame.getAttribute("srcdoc"),/data-banner-id="6156466"/);
  assert.match(await frame.getAttribute("srcdoc"),/data-admpid="475305"/);
+ await small.frameLocator("iframe").getByText("QA mock banner",{exact:true}).waitFor({timeout:15000});
+ assert.ok(mocked>0,"intercepted provider script ran in the isolated frame");
  await page.getByRole("button",{name:"Advertising preferences",exact:true}).click();
  await page.getByRole("button",{name:"Decline advertising",exact:true}).click();
  await small.waitFor({state:"detached"});
