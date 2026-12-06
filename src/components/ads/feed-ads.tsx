@@ -1,8 +1,8 @@
 import { feedAdSizesAfter, type FeedAdSize } from "@/lib/feed-ad-plan";
 
 const configs = {
- small: {width:320,height:50,src:import.meta.env.VITE_ONCLICKA_SMALL_BANNER_URL},
- rectangle: {width:300,height:250,src:import.meta.env.VITE_ONCLICKA_RECTANGLE_URL}
+ small: {width:320,height:50,src:import.meta.env["VITE_ONCLICKA_SMALL_BANNER_URL"]},
+ rectangle: {width:300,height:250,src:import.meta.env["VITE_ONCLICKA_RECTANGLE_URL"]}
 } as const;
 
 function validAdUrl(value:unknown):string|null {
