@@ -104,13 +104,14 @@ function ConversationThread({conversationId}:{conversationId:string}) {
         if(result.changed>0){
           const now=new Date().toISOString();
           setArchive(prev=>prev.map(m=>ids.includes(m.id)?{...m,read_at:m.read_at??now}:m));
+          void queryClient.invalidateQueries({queryKey:["messages",user.id,conversationId]});
           void queryClient.invalidateQueries({queryKey:["navigation-unread"]});
           void queryClient.invalidateQueries({queryKey:["conversations"]});
         }
         for(const id of ids)visible.delete(id);
       }).catch(()=>{}).finally(()=>{for(const id of ids)pendingRead.current.delete(id);});
     };
-    const observer=new IntersectionObserver(entries=>{for(const e of entries){const id=(e.target as HTMLElement).dataset.unreadMessage;if(id){if(e.isIntersecting)visible.add(id);else visible.delete(id);}}flush();},{root,threshold:0.15});
+    const observer=new IntersectionObserver(entries=>{for(const e of entries){const id=(e.target as HTMLElement).dataset["unreadMessage"];if(id){if(e.isIntersecting)visible.add(id);else visible.delete(id);}}flush();},{root,threshold:0.15});
     root.querySelectorAll("[data-unread-message]").forEach(node=>observer.observe(node));
     window.addEventListener("focus",flush);
     document.addEventListener("visibilitychange",flush);
