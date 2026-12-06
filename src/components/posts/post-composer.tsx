@@ -1,10 +1,11 @@
 import { useState, useRef, useEffect } from "react";
-import { Image as ImageIcon, X, Loader2, BarChart2, Clock } from "lucide-react";
+import { Image as ImageIcon, X, Loader2, BarChart2, Clock, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
 import { createPost } from "@/lib/posts.functions";
+import { VIDEO_TYPES, isPostVideoType, validatePostVideo } from "@/lib/video-rules";
 import { PollComposer, type PollDraft } from "./poll-composer";
 import { isValidScheduleTime, localInputToIso, formatScheduleTime } from "@/lib/schedule-helpers";
 import {
@@ -28,6 +29,7 @@ interface MediaItem {
   /** Storage path once the upload finishes. */
   path?: string;
   uploading: boolean;
+  kind: "image" | "video";
 }
 
 export function PostComposer({
@@ -46,18 +48,23 @@ export function PostComposer({
   const [scheduleValue, setScheduleValue] = useState("");
   const [showSchedule, setShowSchedule] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
+  const adding = useRef(false);
+  const [addingFiles, setAddingFiles] = useState(false);
+  const previewUrls = useRef(new Set<string>());
   const submit = useServerFn(createPost);
 
   useEffect(() => {
     return () => {
-      media.forEach((item) => URL.revokeObjectURL(item.previewUrl));
+      previewUrls.current.forEach(url => URL.revokeObjectURL(url));
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   if (!user || !profile) return null;
 
-  const isUploading = media.some((item) => item.uploading);
+  const isUploading = addingFiles || media.some((item) => item.uploading);
+  const hasVideo = media.some(item=>item.kind === "video");
   const remaining = 280 - content.length;
   const pollOptions = poll ? poll.options.map((o) => o.trim()).filter(Boolean) : [];
   const pollValid = !poll || pollOptions.length >= 2;
@@ -72,43 +79,49 @@ export function PostComposer({
     scheduleValid;
 
   const addFiles = async (fileList: FileList | File[]) => {
+    if (adding.current || isSubmitting) return;
     setError(null);
     const files = Array.from(fileList);
-    const slots = MAX_MEDIA_PER_POST - media.length;
-    if (slots <= 0) {
-      setError(`You can attach up to ${MAX_MEDIA_PER_POST} images per post.`);
+    const video = files.some(file=>isPostVideoType(file.type));
+    if (!files.length) return;
+    if (hasVideo || (video && (files.length !== 1 || media.length > 0))) {
+      setError("Attach one video or up to four images, not both.");
       return;
     }
-    if (files.length > slots) {
-      setError(`You can attach up to ${MAX_MEDIA_PER_POST} images per post.`);
+    const slots = MAX_MEDIA_PER_POST - media.length;
+    if (slots <= 0 || files.length > slots) {
+      setError("Attach up to four images or one video.");
+      return;
     }
-
-    for (const file of files.slice(0, slots)) {
-      const problem = validateMediaFile(file);
-      if (problem) {
-        setError(problem);
-        continue;
+    adding.current=true;
+    setAddingFiles(true);
+    try {
+      for(const file of files){
+        const kind=isPostVideoType(file.type)?"video":"image";
+        const problem=kind==="video"?validatePostVideo(file):validateMediaFile(file);
+        if(problem){setError(problem);continue;}
+        const previewUrl=URL.createObjectURL(file);
+        previewUrls.current.add(previewUrl);
+        setMedia(prev=>[...prev,{previewUrl,uploading:true,kind}]);
+        try {
+          const path=await uploadMediaFile(file,user.id);
+          setMedia(prev=>prev.map(item=>item.previewUrl===previewUrl?{...item,path,uploading:false}:item));
+        } catch {
+          setError(`${file.name}: upload failed. Please try again.`);
+          setMedia(prev=>prev.filter(item=>item.previewUrl!==previewUrl));
+          URL.revokeObjectURL(previewUrl);
+          previewUrls.current.delete(previewUrl);
+        }
       }
-      const previewUrl = URL.createObjectURL(file);
-      setMedia((prev) => [...prev, { previewUrl, uploading: true }]);
-      try {
-        const path = await uploadMediaFile(file, user.id);
-        setMedia((prev) =>
-          prev.map((item) => (item.previewUrl === previewUrl ? { ...item, path, uploading: false } : item)),
-        );
-      } catch {
-        setError(`${file.name}: upload failed. Please try again.`);
-        setMedia((prev) => prev.filter((item) => item.previewUrl !== previewUrl));
-        URL.revokeObjectURL(previewUrl);
-      }
-    }
+    } finally {adding.current=false;setAddingFiles(false);}
   };
 
   const removeMedia = async (previewUrl: string) => {
     const item = media.find((m) => m.previewUrl === previewUrl);
     setMedia((prev) => prev.filter((m) => m.previewUrl !== previewUrl));
     URL.revokeObjectURL(previewUrl);
-    if (item?.path) await deleteMediaFile(item.path);
+    previewUrls.current.delete(previewUrl);
+    if (item?.path) {try {await deleteMediaFile(item.path);} catch {setError("Attachment removed from draft, but storage cleanup failed.");}}
   };
 
   const handleSubmit = async () => {
@@ -125,7 +138,7 @@ export function PostComposer({
           ...(poll ? { poll: { options: pollOptions, durationHours: poll.durationHours } } : {}),
         },
       });
-      media.forEach((item) => URL.revokeObjectURL(item.previewUrl));
+      media.forEach((item) => {URL.revokeObjectURL(item.previewUrl);previewUrls.current.delete(item.previewUrl);});
       setContent("");
       setMedia([]);
       setPoll(null);
@@ -170,7 +183,7 @@ export function PostComposer({
             data-testid="post-composer-textarea"
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder={isDragging ? "Drop images to attach" : placeholder}
+            placeholder={isDragging ? "Drop images or a video to attach" : placeholder}
             rows={parentPostId ? 3 : 4}
             className="min-h-[60px] resize-none border-0 bg-transparent text-xl placeholder:text-muted-foreground focus-visible:ring-0"
           />
@@ -181,7 +194,7 @@ export function PostComposer({
             >
               {media.map((item) => (
                 <div key={item.previewUrl} className="relative aspect-video overflow-hidden rounded-xl bg-muted">
-                  <img src={item.previewUrl} alt="Attached image preview" className="h-full w-full object-cover" />
+                  {item.kind==="video"?<video src={item.previewUrl} controls playsInline preload="metadata" className="h-full w-full object-contain bg-black" />:<img src={item.previewUrl} alt="Attached image preview" className="h-full w-full object-cover" />}
                   {item.uploading && (
                     <div className="absolute inset-0 flex items-center justify-center bg-background/60">
                       <Loader2 className="h-5 w-5 animate-spin text-foreground" />
@@ -189,7 +202,8 @@ export function PostComposer({
                   )}
                   <button
                     type="button"
-                    aria-label="Remove image"
+                    aria-label="Remove attachment"
+                    disabled={isUploading || isSubmitting}
                     onClick={() => void removeMedia(item.previewUrl)}
                     className="absolute right-2 top-2 rounded-full bg-background/80 p-1 text-foreground hover:bg-background"
                   >
@@ -248,7 +262,7 @@ export function PostComposer({
                 type="button"
                 aria-label="Add images"
                 onClick={() => fileInputRef.current?.click()}
-                disabled={media.length >= MAX_MEDIA_PER_POST}
+                disabled={hasVideo || isUploading || isSubmitting || media.length >= MAX_MEDIA_PER_POST}
                 className="rounded-full p-2 text-primary transition-colors hover:bg-primary/10 disabled:opacity-50"
               >
                 <ImageIcon className="h-5 w-5" />
@@ -264,9 +278,9 @@ export function PostComposer({
                   if (fileInputRef.current) fileInputRef.current.value = "";
                 }}
               />
-              <span className="text-xs text-muted-foreground">
-                {media.length}/{MAX_MEDIA_PER_POST}
-              </span>
+              <button type="button" aria-label="Add video" title="MP4 or WebM up to 20 MB" onClick={()=>videoInputRef.current?.click()} disabled={media.length>0||isUploading||isSubmitting} className="rounded-full p-2 text-primary hover:bg-primary/10 disabled:opacity-50"><Video className="h-5 w-5" /></button>
+              <input ref={videoInputRef} type="file" accept={VIDEO_TYPES.join(",")} className="hidden" onChange={e=>{if(e.target.files)void addFiles(e.target.files);e.target.value="";}} />
+              <span className="text-xs text-muted-foreground">{media.length}/{hasVideo?1:MAX_MEDIA_PER_POST}</span>
               {!parentPostId && (
                 <button
                   type="button"

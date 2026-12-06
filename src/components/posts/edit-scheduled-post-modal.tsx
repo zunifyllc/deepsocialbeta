@@ -54,7 +54,7 @@ export function EditScheduledPostModal({ post, open, onOpenChange }: EditSchedul
   });
 
   const remaining = MAX - content.length;
-  const canSubmit = content.trim().length > 0 && remaining >= 0 && timeValid && !mutation.isPending;
+  const canSubmit = (content.trim().length > 0 || (post.media_urls?.length ?? 0) > 0) && remaining >= 0 && timeValid && !mutation.isPending;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -91,7 +91,7 @@ export function EditScheduledPostModal({ post, open, onOpenChange }: EditSchedul
 
         {post.media_urls && post.media_urls.length > 0 && (
           <p className="text-sm text-muted-foreground">
-            {post.media_urls.length} attached image(s) will be published with this post.
+            {post.media_urls.length} attachment(s) will be published with this post.
           </p>
         )}
 

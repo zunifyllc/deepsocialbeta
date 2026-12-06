@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { genUploader } from "uploadthing/client";
 import type { UploadRouter } from "./uploadthing.server";
+import { isPostVideoType, validatePostVideo } from "./video-rules";
 import { deleteOwnMedia, deleteOwnUploadThingMedia, signMediaUrls } from "./storage.functions";
 
 const { uploadFiles } = genUploader<UploadRouter>();
@@ -27,10 +28,11 @@ export async function uploadMediaFile(
   _userId: string,
   purpose: "media" | "avatars" | "banners" = "media",
 ): Promise<string> {
-  const problem = validateMediaFile(file);
+  const video = purpose === "media" && isPostVideoType(file.type);
+  const problem = video ? validatePostVideo(file) : validateMediaFile(file);
   if (problem) throw new Error(problem);
 
-  const endpoint = purpose === "avatars" ? "avatarImage" : purpose === "banners" ? "bannerImage" : "postImage";
+  const endpoint = purpose === "avatars" ? "avatarImage" : purpose === "banners" ? "bannerImage" : video ? "postVideo" : "postImage";
   const uploaded = await uploadFiles(endpoint, { files: [file] });
   const url = uploaded[0]?.serverData?.url ?? uploaded[0]?.url;
   if (!url) throw new Error("UploadThing did not return a file URL");

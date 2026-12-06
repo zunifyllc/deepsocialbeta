@@ -4,10 +4,11 @@ import { useMediaUrls } from "@/lib/media";
 
 interface MediaGridProps {
   media: string[];
+  videoUrls?: string[] | undefined;
 }
 
 /** Renders post images in an X-style grid with a full-screen lightbox. */
-export function MediaGrid({ media }: MediaGridProps) {
+export function MediaGrid({ media, videoUrls=[] }: MediaGridProps) {
   const urls = useMediaUrls(media);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
@@ -18,7 +19,11 @@ export function MediaGrid({ media }: MediaGridProps) {
       <div
         className={`mt-3 grid gap-0.5 overflow-hidden rounded-2xl border border-border ${getGridClass(media.length)}`}
       >
-        {urls.map((url, i) => (
+        {urls.map((url, i) => videoUrls.includes(media[i] ?? "") ? (
+          <div key={i} className="bg-black">
+            {url && <video aria-label="Post video" src={url} controls playsInline preload="metadata" className="w-full max-h-[65vh] object-contain" />}
+          </div>
+        ) : (
           <button
             key={i}
             type="button"
