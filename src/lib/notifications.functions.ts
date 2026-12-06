@@ -19,7 +19,7 @@ export interface NotificationPost {
 
 export interface Notification {
   id: string;
-  type: "like" | "reply" | "follow" | "repost" | "poll_vote";
+  type: "like" | "reply" | "follow" | "repost" | "poll_vote" | "mention";
   read_at: string | null;
   created_at: string;
   post_id: string | null;
@@ -61,8 +61,8 @@ export const getGroupedNotifications = createServerFn({ method: "GET" })
   .validator((input) =>
     z
       .object({
-        page: z.number().int().min(0).default(0),
-        typeFilter: z.enum(["all", "like", "reply", "follow", "repost", "poll_vote"]).default("all"),
+        page: z.number().int().min(0).max(10000).default(0),
+        typeFilter: z.enum(["all", "like", "reply", "follow", "repost", "poll_vote", "mention"]).default("all"),
       })
       .parse(input ?? {}),
   )

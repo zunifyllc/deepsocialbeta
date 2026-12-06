@@ -15,6 +15,8 @@ async function createProfileFor(user: { id: string; name: string; email: string;
   const fromName = sanitizeUsername(user.name ?? "");
   let base = /^[a-z0-9_]{3,15}$/.test(fromName) ? fromName : sanitizeUsername(user.email.split("@")[0] ?? "");
   if (base.length < 3) base = `user${base}`.padEnd(4, "0");
+  const reserved = new Set(["admin","api","auth","home","explore","profile","settings","messages","notifications","bookmarks","lists","search","posts","post","privacy","help","about","terms","login","signup","register","support","trending","premium","cookies","contact"]);
+  if(reserved.has(base))base=`user_${base}`.slice(0,15);
 
   // Atomic insert protects simultaneous first-page requests from racing on
   // both profile id and username constraints. A collision between two users

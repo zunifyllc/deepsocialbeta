@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { Heart, MessageCircle, UserPlus, Repeat2, BarChart2, Settings } from "lucide-react";
+import { Heart, MessageCircle, UserPlus, Repeat2, BarChart2, Settings, AtSign } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
@@ -14,10 +14,11 @@ import {
 } from "@/lib/notifications.functions";
 import { groupSummary, type GroupedNotification } from "@/lib/notification-helpers";
 
-type Filter = "all" | "like" | "reply" | "follow" | "repost";
+type Filter = "all" | "like" | "reply" | "follow" | "repost" | "mention";
 
 const TABS: { value: Filter; label: string }[] = [
   { value: "all", label: "All" },
+  { value: "mention", label: "Mentions" },
   { value: "like", label: "Likes" },
   { value: "reply", label: "Replies" },
   { value: "follow", label: "Follows" },
@@ -40,6 +41,7 @@ export const Route = createFileRoute("/_authenticated/notifications")({
 });
 
 function TypeIcon({ type }: { type: GroupedNotification["type"] }) {
+  if (type === "mention") return <AtSign className="h-6 w-6 text-primary" />;
   if (type === "like") return <Heart className="h-6 w-6 fill-primary text-primary" />;
   if (type === "reply") return <MessageCircle className="h-6 w-6 text-primary" />;
   if (type === "follow") return <UserPlus className="h-6 w-6 text-green-500" />;
@@ -72,7 +74,7 @@ function NotificationsPage() {
   const markAll = useServerFn(markAllNotificationsRead);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading } = useInfiniteQuery({
+  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, refetch } = useInfiniteQuery({
     queryKey: ["notifications", "grouped", filter],
     initialPageParam: 0,
     queryFn: ({ pageParam }) => getGroupedNotifications({ data: { page: pageParam as number, typeFilter: filter } }),
@@ -125,12 +127,12 @@ function NotificationsPage() {
             </Link>
           </div>
         </div>
-        <div className="flex">
+        <div className="flex overflow-x-auto">
           {TABS.map((tab) => (
             <button
               key={tab.value}
               onClick={() => setFilter(tab.value)}
-              className={`flex-1 border-b-2 px-2 py-3 text-sm transition-colors hover:bg-muted/20 ${
+              className={`flex-1 whitespace-nowrap border-b-2 px-2 py-3 text-sm transition-colors hover:bg-muted/20 ${
                 filter === tab.value ? "border-primary font-bold" : "border-transparent font-medium text-muted-foreground"
               }`}
             >
@@ -185,7 +187,8 @@ function NotificationsPage() {
           );
         })}
 
-        {!isLoading && groups.length === 0 && (
+        {isError && <p role="alert" className="p-4 text-center">Notifications could not load. <button className="text-primary underline" onClick={()=>void refetch()}>Retry</button></p>}
+        {!isLoading && !isError && groups.length === 0 && (
           <div className="p-8 text-center text-muted-foreground">
             <p className="text-xl font-bold">Nothing to see here</p>
             <p className="mt-2">Notifications will appear when someone interacts with you.</p>

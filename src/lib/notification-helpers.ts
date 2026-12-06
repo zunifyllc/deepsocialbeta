@@ -7,7 +7,7 @@ export interface RawNotificationActor {
 
 export interface RawNotification {
   id: string;
-  type: "like" | "reply" | "follow" | "repost" | "poll_vote";
+  type: "like" | "reply" | "follow" | "repost" | "poll_vote" | "mention";
   read_at: string | null;
   created_at: string;
   post_id: string | null;
@@ -74,6 +74,7 @@ const VERB: Record<RawNotification["type"], string> = {
   follow: "followed you",
   repost: "reposted your post",
   poll_vote: "voted in your poll",
+  mention: "mentioned you in a post",
 };
 
 export function groupSummary(group: GroupedNotification): { names: string; verb: string } {

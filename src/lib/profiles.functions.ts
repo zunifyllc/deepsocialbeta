@@ -23,7 +23,7 @@ export interface Profile {
   blockState?: "by-me" | "by-them" | null;
 }
 
-const RESERVED_USERNAMES = new Set(["admin", "api", "auth", "home", "explore", "profile", "settings", "messages", "notifications", "bookmarks", "lists", "search", "posts", "post", "privacy", "help", "about", "terms", "login", "signup", "register", "support", "trending", "premium"]);
+const RESERVED_USERNAMES = new Set(["admin", "api", "auth", "home", "explore", "profile", "settings", "messages", "notifications", "bookmarks", "lists", "search", "posts", "post", "privacy", "help", "about", "terms", "login", "signup", "register", "support", "trending", "premium", "community-guidelines", "cookies", "contact"]);
 
 const profileSchema = z.object({
   username: z.string().trim().toLowerCase()
