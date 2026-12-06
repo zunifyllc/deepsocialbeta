@@ -4,6 +4,8 @@ import { ArrowLeft, Calendar, MapPin, Link as LinkIcon, Users } from "lucide-rea
 import { format } from "date-fns";
 import { useAuth } from "@/hooks/use-auth";
 import { FollowButton } from "./follow-button";
+import {FollowListDialog} from "./follow-list-dialog";
+import type {FollowListKind} from "@/lib/follow-lists.functions";
 import { MessageButton } from "@/components/messages/message-button";
 import { AddToListMenu } from "@/components/lists/add-to-list-menu";
 import { Button } from "@/components/ui/button";
@@ -45,6 +47,8 @@ export function ProfileHeader({
 }: ProfileHeaderProps) {
   const { user } = useAuth();
   const isOwner = user?.id === profile.id;
+  const [followList,setFollowList]=useState<FollowListKind|null>(null);
+  useEffect(()=>setFollowList(null),[profile.id]);
   const [imageError, setImageError] = useState({ banner: false, avatar: false });
 
   useEffect(()=>setImageError({banner:false,avatar:false}),[profile.id,profile.avatar_url,profile.banner_url]);
@@ -53,7 +57,7 @@ export function ProfileHeader({
   const blocked = !!profile.blockState || !!privacyState?.isBlocked || !!privacyState?.blockedByThem;
 
   const { data: relationship } = useQuery({
-    queryKey: ["follow-status", profile.id],
+    queryKey: ["follow-status", user?.id, profile.id],
     queryFn: () => getFollowStatus({ data: { followingId: profile.id } }),
     enabled: !!user && !isOwner,
   });
@@ -186,14 +190,9 @@ export function ProfileHeader({
         </div>
 
         <div className="mt-3 flex gap-4 text-sm">
-          <Link to="/$username" params={{ username: profile.username }} className="hover:underline">
-            <span className="font-bold text-foreground">{followingCount}</span>{" "}
-            <span className="text-muted-foreground">Following</span>
-          </Link>
-          <Link to="/$username" params={{ username: profile.username }} className="hover:underline">
-            <span className="font-bold text-foreground">{followersCount}</span>{" "}
-            <span className="text-muted-foreground">Followers</span>
-          </Link>
+          <button type="button" disabled={blocked} onClick={()=>setFollowList("following")} className="rounded-md px-2 py-1 hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"><span className="font-bold text-foreground">{followingCount}</span>{" "}<span className="text-muted-foreground">Following</span></button>
+          <button type="button" disabled={blocked} onClick={()=>setFollowList("followers")} className="rounded-md px-2 py-1 hover:bg-accent disabled:cursor-not-allowed disabled:opacity-60"><span className="font-bold text-foreground">{followersCount}</span>{" "}<span className="text-muted-foreground">Followers</span></button>
+          {followList&&!blocked&&<FollowListDialog key={profile.id+followList} userId={profile.id} username={profile.username} initialKind={followList} onClose={()=>setFollowList(null)}/>}
 
         </div>
       </div>
