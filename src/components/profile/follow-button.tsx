@@ -14,6 +14,8 @@ export function FollowButton({userId,initialFollowing}:{userId:string;initialFol
  const mutation=useMutation({mutationFn:()=>toggle({data:{followingId:userId}}),onSuccess:result=>{
    client.setQueryData(key,{...state.data,following:result.following});
    void client.invalidateQueries({queryKey:["follow-counts",userId]});
+   void client.invalidateQueries({queryKey:["follow-counts",user?.id]});
+   void client.invalidateQueries({queryKey:["follow-list"]});
    void client.invalidateQueries({queryKey:["feed","following"]});
    void client.invalidateQueries({queryKey:["people-directory"]});
  },onError:()=>toast.error("Could not update follow. Please try again.")});
