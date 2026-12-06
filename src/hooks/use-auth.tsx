@@ -8,6 +8,7 @@ import type { Profile } from "@/lib/profiles.functions";
 export interface AuthUser {
   id: string;
   email: string;
+  emailVerified?: boolean;
   name: string;
   image?: string | null;
 }

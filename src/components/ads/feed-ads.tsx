@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { feedAdSizesAfter, type FeedAdSize } from "@/lib/feed-ad-plan";
 import { SITE_URL } from "@/lib/site";
+import { useAdConsent } from "@/lib/ad-consent";
 
 // Publisher-supplied 300x100 small spot and provisional 300x250 rectangle spot.
 const configs = {
@@ -22,16 +23,17 @@ function OnClickABanner({size,position}:{size:FeedAdSize;position:number}) {
  const config=configs[size];
  const spot=validSpot(config.spot);
  const [live,setLive]=useState(false);
+ const consent=useAdConsent();
  useEffect(()=>{
    // Do not generate publisher traffic from previews or local development.
    setLive(window.location.origin===SITE_URL);
  },[]);
- if(!spot || !live || (size==="small" && spot===configs.rectangle.spot))return null;
+ if(!spot || !live || consent!=="accepted" || (size==="small" && spot===configs.rectangle.spot))return null;
  return <aside aria-label="Advertisement" data-testid={`feed-ad-${size}-${position}`} className="flex flex-col items-center border-b border-border py-3">
    <span className="mb-1 text-[10px] uppercase tracking-wide text-muted-foreground">Advertisement</span>
    {live && <iframe title={`OnClickA ${config.width} × ${config.height} advertisement`} srcDoc={bannerDocument(spot)}
       width={config.width} height={config.height} loading="lazy" referrerPolicy="strict-origin-when-cross-origin"
-      sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms"
+      sandbox="allow-scripts allow-popups allow-forms"
       className="block max-w-full border-0" style={{width:config.width,height:config.height}} />}
  </aside>;
 }

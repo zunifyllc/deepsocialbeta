@@ -25,6 +25,8 @@ export interface Profile {
 
 const RESERVED_USERNAMES = new Set(["admin", "api", "auth", "home", "explore", "profile", "settings", "messages", "notifications", "bookmarks", "lists", "search", "posts", "post", "privacy", "help", "about", "terms", "login", "signup", "register", "support", "trending", "premium", "community-guidelines", "cookies", "contact"]);
 
+function isHttpUrl(value:string){try{const u=new URL(value);return (u.protocol==="https:"||u.protocol==="http:")&&!u.username&&!u.password;}catch{return false;}}
+
 const profileSchema = z.object({
   username: z.string().trim().toLowerCase()
     .regex(/^[a-z0-9_]{3,15}$/, "Username must be 3–15 characters: lowercase letters, numbers, or underscores")
@@ -33,10 +35,10 @@ const profileSchema = z.object({
   display_name: z.string().max(50).nullish(),
   bio: z.string().max(160).nullish(),
   location: z.string().max(30).nullish(),
-  website: z.string().max(100).nullish(),
+  website: z.string().max(100).refine(v=>v===""||isHttpUrl(v),"Use an HTTP or HTTPS website URL").nullish(),
   pronouns: z.string().max(20).nullish(),
-  avatar_url: z.string().url().nullish(),
-  banner_url: z.string().url().nullish(),
+  avatar_url: z.string().url().refine(isHttpUrl,"Use an HTTP or HTTPS image URL").nullish(),
+  banner_url: z.string().url().refine(isHttpUrl,"Use an HTTP or HTTPS image URL").nullish(),
   accent_color: z
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/, "Accent color must be a hex value like #1d9bf0")

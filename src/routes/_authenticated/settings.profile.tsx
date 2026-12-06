@@ -10,6 +10,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { useAuth } from "@/hooks/use-auth";
 import { uploadMediaFile } from "@/lib/media";
 import { UnusedUploads } from "@/components/profile/unused-uploads";
+import { EmailVerificationPanel } from "@/components/profile/email-verification-panel";
 import { AccountDeletionPanel } from "@/components/profile/account-deletion-panel";
 import { updateProfile, getCurrentProfile, type Profile } from "@/lib/profiles.functions";
 import { useServerFn } from "@tanstack/react-start";
@@ -249,6 +250,7 @@ function EditProfilePage() {
           />
         </div>
 
+        <EmailVerificationPanel />
         <UnusedUploads />
         <AccountDeletionPanel />
 
