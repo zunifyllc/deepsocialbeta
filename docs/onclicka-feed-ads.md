@@ -1,13 +1,10 @@
-# OnClickA feed banner configuration
+# OnClickA feed banners
 
-Use OnClickA's official publisher iframe URLs for the site's approved banner spots. No Adsterra tags are used by this integration.
+Publisher-supplied main script: https://js.onclckmn.com/static/onclicka.js, data-admpid="475305".
+Publisher-supplied banner container: data-banner-id="6156465".
 
-Set these Vercel environment variables (production; preview only when explicitly testing publisher-approved traffic):
-- VITE_ONCLICKA_SMALL_BANNER_URL — HTTPS iframe URL for 320×50.
-- VITE_ONCLICKA_RECTANGLE_URL — HTTPS iframe URL for 300×250.
+Spot 6156465 is provisionally assigned to the requested 300x250 placement after every tenth visible post. Its actual configured creative size is unknown; confirm in the publisher dashboard. A distinct spot ID is required for the 320x50 placement. Set VITE_ONCLICKA_SMALL_BANNER_ID to the numeric ID and redeploy. The same ID is not allowed for both sizes. The previous iframe URL variables are no longer used.
 
-Redeploy after adding variables because Vite embeds public configuration during build. Do not put publisher account passwords, access keys or unrelated scripts in these variables. The variables are intentionally public ad URLs.
+Home/For You, Following and Explore count visible posts; both sizes can appear at shared intervals when both are configured. Feed page limits are unchanged. Each ad runs in its own sandboxed iframe, without same-origin access, using the supplied script and container, only when hydrated on https://deepsocial.zunify.site. Previews do not request live ads. No third-party script is loaded into the authenticated app document. No ads on authentication, admin, messages or settings pages. No popunder or forced top-level navigation added.
 
-Home (For You and Following) and Explore (including hashtag filters) count visible posts, not advertisements. A small banner follows posts 5, 10, 15, 20, etc.; a rectangle also follows posts 10, 20, 30, etc. Both render when intervals coincide. Empty/unconfigured slots do not render. Ads are sandboxed iframes with native lazy loading, clear labels and no forced top-level redirects. No ads are added to auth, messages, settings or admin. Feed limits remain unchanged; positions apply to the posts currently loaded.
-
-Do not click live ads to test. Verify iframe requests, size, placement and fill in the approved publisher account. Confirm iframe compatibility with OnClickA; use the supplied embed method if it differs. Live fill is controlled by OnClickA and can be affected by consent requirements, ad blockers and inventory.
+Check with OnClickA that its supplied website script supports the isolated iframe and repeating the same spot in independently framed slots. If it requires a different embed, request an approved iframe URL from the publisher manager. Test actual fill in an approved browser session; do not click live ads or generate artificial impressions. Ad delivery depends on inventory, publisher approval, consent and browser restrictions. No ads render before the required post-count threshold.
