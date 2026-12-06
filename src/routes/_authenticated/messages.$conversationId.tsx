@@ -1,4 +1,4 @@
-import { useEffect, useRef,useState } from "react";
+import { useEffect, useRef,useState,useMemo } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -9,7 +9,7 @@ import { MessageComposer } from "@/components/messages/message-composer";
 import { useAuth } from "@/hooks/use-auth";
 import {Button} from "@/components/ui/button";
 import {toast} from "sonner";
-import { getConversation, getMessages, sendMessage,respondMessageRequest, type Message } from "@/lib/messages.functions";
+import { getConversation, getMessages, sendMessage,respondMessageRequest,markMessagesRead, type Message } from "@/lib/messages.functions";
 
 const messagesQueryOptions = (conversationId: string,userId:string|undefined) => ({
   queryKey: ["messages",userId, conversationId],
@@ -54,23 +54,73 @@ export const Route = createFileRoute("/_authenticated/messages/$conversationId")
 });
 
 function ConversationPage() {
-  const { conversationId } = Route.useParams();
+  const {conversationId}=Route.useParams();
+  const {user}=useAuth();
+  return <ConversationThread key={`${user?.id??"guest"}:${conversationId}`} conversationId={conversationId}/>;
+}
+
+function ConversationThread({conversationId}:{conversationId:string}) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const send = useServerFn(sendMessage);
   const respond=useServerFn(respondMessageRequest);
   const [responding,setResponding]=useState(false);
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const scrollRef=useRef<HTMLDivElement>(null);
+  const [archive,setArchive]=useState<Message[]>([]);
+  const [loadingOlder,setLoadingOlder]=useState(false);
+  const [historyEnd,setHistoryEnd]=useState(false);
+  const loadingRef=useRef(false);
+  const preserveScroll=useRef<{height:number;top:number}|null>(null);
+  const atBottom=useRef(true);
+  const older=useServerFn(getMessages);
+  const mark=useServerFn(markMessagesRead);
+  const pendingRead=useRef(new Set<string>());
 
   const { data: conversation } = useSuspenseQuery(conversationQueryOptions(conversationId,user?.id));
-  const { data: messages } = useSuspenseQuery(messagesQueryOptions(conversationId,user?.id));
+  const { data: latest } = useSuspenseQuery(messagesQueryOptions(conversationId,user?.id));
+  const messages=useMemo(()=>{const map=new Map(archive.map(m=>[m.id,m]));for(const m of latest)map.set(m.id,m);return [...map.values()].sort((a,b)=>(a.history_key??a.created_at).localeCompare(b.history_key??b.created_at)||a.id.localeCompare(b.id));},[archive,latest]);
+  useEffect(()=>{setArchive(prev=>{const map=new Map(prev.map(m=>[m.id,m]));for(const m of latest)map.set(m.id,m);return [...map.values()];});},[latest]);
+  const loadOlder=async()=>{const first=messages[0];if(!first||loadingRef.current||historyEnd)return;loadingRef.current=true;setLoadingOlder(true);try{const rows=await older({data:{conversationId,beforeId:first.id}});const el=scrollRef.current;if(el)preserveScroll.current={height:el.scrollHeight,top:el.scrollTop};setArchive(prev=>[...rows,...prev]);if(rows.length<50)setHistoryEnd(true);}catch{toast.error("Could not load older messages.");}finally{loadingRef.current=false;setLoadingOlder(false);}};
 
-  useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [messages.length]);
+  useEffect(()=>{
+    const el=scrollRef.current;
+    if(!el)return;
+    const previous=preserveScroll.current;
+    if(previous){el.scrollTop=previous.top+el.scrollHeight-previous.height;preserveScroll.current=null;}
+    else if(atBottom.current)el.scrollTop=el.scrollHeight;
+  },[messages.length]);
+  useEffect(()=>{
+    const root=scrollRef.current;
+    if(!root||!user||conversation.blocked||!["accepted","pending"].includes(conversation.request_state))return;
+    let active=true;
+    const visible=new Set<string>();
+    const flush=()=>{
+      if(!active||document.visibilityState!=="visible"||!document.hasFocus())return;
+      const ids=[...visible].filter(id=>!pendingRead.current.has(id)).slice(0,100);
+      if(!ids.length)return;
+      for(const id of ids)pendingRead.current.add(id);
+      void mark({data:{conversationId,messageIds:ids}}).then(result=>{
+        if(!active)return;
+        if(result.changed>0){
+          const now=new Date().toISOString();
+          setArchive(prev=>prev.map(m=>ids.includes(m.id)?{...m,read_at:m.read_at??now}:m));
+          void queryClient.invalidateQueries({queryKey:["navigation-unread"]});
+          void queryClient.invalidateQueries({queryKey:["conversations"]});
+        }
+        for(const id of ids)visible.delete(id);
+      }).catch(()=>{}).finally(()=>{for(const id of ids)pendingRead.current.delete(id);});
+    };
+    const observer=new IntersectionObserver(entries=>{for(const e of entries){const id=(e.target as HTMLElement).dataset.unreadMessage;if(id){if(e.isIntersecting)visible.add(id);else visible.delete(id);}}flush();},{root,threshold:0.15});
+    root.querySelectorAll("[data-unread-message]").forEach(node=>observer.observe(node));
+    window.addEventListener("focus",flush);
+    document.addEventListener("visibilitychange",flush);
+    const timer=window.setInterval(flush,5000);
+    return()=>{active=false;observer.disconnect();window.removeEventListener("focus",flush);document.removeEventListener("visibilitychange",flush);window.clearInterval(timer);};
+  },[messages,user,conversationId,conversation.blocked,conversation.request_state,mark,queryClient]);
 
   const handleSend = async (content: string) => {
     const message = await send({ data: { conversationId, content } });
+    atBottom.current=true;
     queryClient.setQueryData<Message[]>(["messages",user?.id, conversationId], (prev) => {
       const list = prev ?? [];
       if (list.some((item) => item.id === message.id)) return list;
@@ -112,7 +162,8 @@ function ConversationPage() {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-4 py-4">
+        <div ref={scrollRef} onScroll={()=>{const el=scrollRef.current;if(el)atBottom.current=el.scrollHeight-el.scrollTop-el.clientHeight<120;}} className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+          {!historyEnd&&(latest.length>=50||archive.length>latest.length)&&messages.length>0&&<div className="mb-4 text-center"><Button variant="outline" size="sm" disabled={loadingOlder} onClick={()=>void loadOlder()}>{loadingOlder?"Loading…":"Load older messages"}</Button></div>}
           {messages.length === 0 && (
             <p className="py-10 text-center text-muted-foreground">
               No messages yet — say hello.
@@ -125,23 +176,24 @@ function ConversationPage() {
                 <div
                   key={message.id}
                   data-testid="message-bubble"
+                  data-unread-message={!isMine&&!message.read_at?message.id:undefined}
                   className={`flex flex-col ${isMine ? "items-end" : "items-start"}`}
                 >
                   <div
-                    className={`max-w-[75%] whitespace-pre-wrap break-words rounded-2xl px-4 py-2 text-[15px] ${
+                    className={`max-w-[75%] whitespace-pre-wrap break-words rounded-lg px-4 py-2 text-[15px] ${
                       isMine ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"
                     }`}
                   >
                     {message.content}
                   </div>
                   <span className="mt-1 text-xs text-muted-foreground">
-                    {format(new Date(message.created_at), "MMM d, h:mm a")}
+                    {format(new Date(message.created_at), "MMM d, h:mm a")}{isMine&&conversation.request_state==="accepted"&&<span className="ml-2 font-medium">{message.read_at?"Seen":"Sent"}</span>}
                   </span>
                 </div>
               );
             })}
           </div>
-          <div ref={bottomRef} />
+
         </div>
 
         {conversation.blocked?<p className="border-t p-4 text-center text-sm text-muted-foreground">Messaging unavailable.</p>:conversation.request_state==="declined"?<p className="border-t p-4 text-center text-sm text-muted-foreground">This request is closed.</p>:conversation.request_state==="pending"?<div className="space-y-3 border-t p-4 text-center"><p className="text-sm text-muted-foreground">{incoming?"Accept to start chatting, or decline this request.":"Message request sent. You can send more messages after they accept."}</p>{incoming&&<div className="flex justify-center gap-2"><Button variant="outline" disabled={responding} onClick={()=>void decide(false)}>Decline</Button><Button disabled={responding} onClick={()=>void decide(true)}>Accept request</Button></div>}</div>:<>{conversation.request_state==="draft"&&!conversation.mutual&&<p className="border-t px-4 py-2 text-sm text-muted-foreground">Your first message will be sent as a request. Wait for acceptance before sending more.</p>}<MessageComposer onSend={handleSend} disabled={!user}/></>}
