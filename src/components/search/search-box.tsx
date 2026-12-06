@@ -6,13 +6,15 @@ import { searchAll, type SearchResults } from "@/lib/search.functions";
 
 const EMPTY: SearchResults = { users: [], posts: [] };
 
-export function SearchBox({ initialQuery = "" }: { initialQuery?: string }) {
+export function SearchBox({ initialQuery = "", defaultTab = "top" }: { initialQuery?: string; defaultTab?: "top" | "people" }) {
   const navigate = useNavigate();
   const [query, setQuery] = useState(initialQuery);
   const [results, setResults] = useState<SearchResults>(EMPTY);
   const [isLoading, setIsLoading] = useState(false);
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {setQuery(initialQuery);setOpen(false);}, [initialQuery]);
 
   useEffect(() => {
     const term = query.trim();
@@ -22,19 +24,17 @@ export function SearchBox({ initialQuery = "" }: { initialQuery?: string }) {
       return;
     }
     setIsLoading(true);
+    setResults(EMPTY);
+    let cancelled = false;
     const timer = setTimeout(() => {
-      let cancelled = false;
       searchAll({ data: { query: term } })
         .then((res) => {
           if (!cancelled) setResults(res);
         })
-        .catch(() => setResults(EMPTY))
-        .finally(() => setIsLoading(false));
-      return () => {
-        cancelled = true;
-      };
+        .catch(() => {if(!cancelled)setResults(EMPTY);})
+        .finally(() => {if(!cancelled)setIsLoading(false);});
     }, 300);
-    return () => clearTimeout(timer);
+    return () => {cancelled=true;clearTimeout(timer);};
   }, [query]);
 
   useEffect(() => {
@@ -53,7 +53,9 @@ export function SearchBox({ initialQuery = "" }: { initialQuery?: string }) {
       <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
       <Input
         data-testid="search-input"
-        placeholder="Search"
+        placeholder={defaultTab === "people" ? "Search people by name or @username" : "Search posts and people"}
+        aria-label="Search DeepSocial"
+        maxLength={100}
         value={query}
         onFocus={() => setOpen(true)}
         onChange={(e) => {
@@ -63,7 +65,7 @@ export function SearchBox({ initialQuery = "" }: { initialQuery?: string }) {
         onKeyDown={(e) => {
           if (e.key === "Enter" && query.trim()) {
             setOpen(false);
-            navigate({ to: "/search", search: { q: query.trim(), tab: "top" } });
+            navigate({ to: "/search", search: { q: query.trim(), tab: query.trim().startsWith("@") ? "people" : defaultTab, page: 0 } });
           }
           if (e.key === "Escape") setOpen(false);
         }}
@@ -134,11 +136,11 @@ export function SearchBox({ initialQuery = "" }: { initialQuery?: string }) {
             </div>
           )}
 
-          {hasResults && (
+          {!isLoading && (
             <button
               onClick={() => {
                 setOpen(false);
-                navigate({ to: "/search", search: { q: query.trim(), tab: "top" } });
+                navigate({ to: "/search", search: { q: query.trim(), tab: query.trim().startsWith("@") ? "people" : defaultTab, page: 0 } });
               }}
               className="w-full border-t border-border px-4 py-3 text-left text-sm font-semibold text-primary transition-colors hover:bg-accent/50"
             >

@@ -1,5 +1,5 @@
 import { Link, useLocation } from "@tanstack/react-router";
-import { Home, Search, Bell, Mail, Bookmark, List, User, Settings, Palette, Feather, Waves, ShieldCheck, ShieldOff, Clock } from "lucide-react";
+import { Home, Search, Bell, Mail, Bookmark, List, User, Settings, Palette, Feather, Waves, ShieldCheck, ShieldOff, Clock, Users } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { getMyAdminStatus } from "@/lib/admin.functions";
 const navItems = [
   { icon: Home, label: "Home", href: "/home" },
   { icon: Search, label: "Explore", href: "/explore" },
+  { icon: Users, label: "Find people", href: "/search" },
   { icon: Bell, label: "Notifications", href: "/notifications" },
   { icon: Mail, label: "Messages", href: "/messages" },
   { icon: Bookmark, label: "Bookmarks", href: "/bookmarks" },
@@ -64,6 +65,7 @@ export function Sidebar() {
               ? <Link key={item.href} to="/$username" params={{ username: profile.username }} className={className} aria-label={item.label} title={item.label}>{label}</Link>
               : <Link key={item.href} to="/settings/profile" className={className} aria-label={item.label} title={item.label}>{label}</Link>;
           }
+          if(item.label==="Find people")return <Link key={item.href} to="/search" search={{q:"",tab:"people",page:0}} className={className} aria-label={item.label} title={item.label}>{label}</Link>;
           return <Link key={item.href} to={item.href} className={className} aria-label={item.label} title={item.label}>{label}</Link>;
         })}
 

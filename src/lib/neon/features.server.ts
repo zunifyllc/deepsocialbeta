@@ -19,8 +19,29 @@ const participant = (alias: string) =>
 export async function searchUsers(term: string, hidden: string[], limit: number) {
   const pattern = `%${escapeLike(term)}%`;
   return q(
-    `select * from profiles where (username ilike $1 or display_name ilike $1) and ${notHidden("id", 2)} limit $3`,
-    [pattern, hidden, limit],
+    `select id,username,display_name,avatar_url,bio,is_verified from profiles
+      where (username ilike $1 or display_name ilike $1 or bio ilike $1) and ${notHidden("id", 2)}
+      order by case when lower(username)=lower($4) then 0 when username ilike $5 then 1
+        when lower(display_name)=lower($4) then 2 when display_name ilike $5 then 3 else 4 end,
+        username,id limit $3`,
+    [pattern,hidden,limit,term,`${escapeLike(term)}%`],
+  );
+}
+
+export async function findPeopleNeon(term:string,hidden:string[],viewer:string|null,page:number) {
+  return q<import("../search.functions").PeopleResult>(
+    `select p.id,p.username,p.display_name,p.avatar_url,p.bio,p.is_verified,
+        exists(select 1 from follows f where f.follower_id=$3::uuid and f.following_id=p.id) as following
+      from public.profiles p
+      where ${notHidden("p.id",2)}
+        and ($1='' or p.username ilike $4 or p.display_name ilike $4 or p.bio ilike $4)
+        and ($1<>'' or ($3::uuid is null or (p.id<>$3::uuid and not exists(
+          select 1 from follows f where f.follower_id=$3::uuid and f.following_id=p.id))))
+      order by case when $1='' then 0 when lower(p.username)=lower($1) then 0
+        when p.username ilike $5 then 1 when lower(p.display_name)=lower($1) then 2
+        when p.display_name ilike $5 then 3 else 4 end,
+        case when $1='' then p.created_at end desc, p.username,p.id limit 21 offset $6`,
+    [term,hidden,viewer,`%${escapeLike(term)}%`,`${escapeLike(term)}%`,page*20]
   );
 }
 
