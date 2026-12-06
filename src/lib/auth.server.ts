@@ -3,6 +3,7 @@
 // branch's neon_auth schema, while social profiles live in deepsocial.public.
 import { createAuthServer, extractNeonAuthCookies } from "@neondatabase/auth/server";
 import { setCookie } from "@tanstack/react-start/server";
+import { canBootstrapAdmin } from "./admin-bootstrap";
 
 function sanitizeUsername(value: string) {
   return value.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0, 15);
@@ -97,6 +98,11 @@ export async function getSessionUserId(headers: Headers): Promise<string | null>
     email: user.email,
     image: user.image,
   });
+  // Only the designated immutable account, with a verified email from the managed session, can bootstrap the first admin.
+  if(canBootstrapAdmin(user,{id:process.env["ADMIN_BOOTSTRAP_USER_ID"],email:process.env["ADMIN_BOOTSTRAP_EMAIL"]})){
+    const {q}=await import("./neon/core.server");
+    await q(`insert into public.user_roles(user_id,role) select $1::uuid,\'admin\' where not exists(select 1 from public.user_roles where role=\'admin\') on conflict(user_id,role) do nothing`,[user.id]);
+  }
   return user.id;
 }
 

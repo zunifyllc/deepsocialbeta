@@ -96,6 +96,7 @@ export async function listBookmarkedPosts(
   const rows = await q<Row>(
     `select b.id as bookmark_id, b.created_at as bookmarked_at, b.collection_id,
             p.id, p.content, p.parent_post_id, coalesce(p.media_urls, '{}'::text[]) as media_urls,
+            array(select m.public_url from public.media_assets m where m.public_url=any(p.media_urls) and m.media_kind='video' and m.owner_id=p.author_id) as video_urls,
             p.like_count, p.reply_count, p.repost_count, p.created_at, p.updated_at,
             p.edited_at, p.is_edited, p.status, p.scheduled_at,
             case when a.id is null then null else to_jsonb(a) end as author,
@@ -103,7 +104,7 @@ export async function listBookmarkedPosts(
      from bookmarks b
      join posts p on p.id = b.post_id
      left join profiles a on a.id = p.author_id
-     where b.user_id = $1::uuid
+     where b.user_id = $1::uuid and p.status='published'
        and ($2::timestamptz is null or b.created_at < $2::timestamptz)
        and (
          $4 = 'all'

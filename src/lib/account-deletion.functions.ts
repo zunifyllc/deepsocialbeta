@@ -46,3 +46,28 @@ export const reviewDeletionRequest=createServerFn({method:"POST"}).middleware([r
  if(!row)throw new Error("Request no longer pending.");
  return {success:true};
 });
+
+/** Read-only impact inventory. No deletes and no provider credentials are exposed. */
+export const getDeletionImpact=createServerFn({method:"GET"}).middleware([requireAuth])
+ .validator(input=>z.object({userId:z.string().uuid()}).parse(input))
+ .handler(async({context,data})=>{
+ const {hasAdminRole}=await import("./neon/features.server");
+ if(!await hasAdminRole(context.userId))throw new Response("Forbidden",{status:403});
+ const {one}=await import("./neon/core.server");
+ const result=await one<{posts:number;other_replies:number;messages:number;conversations:number;uploads:number;legacy_media_refs:number;is_admin:boolean}>(`
+ with recursive affected_posts(id,author_id) as (
+ select p.id,p.author_id from public.posts p where p.author_id=$1::uuid
+ union
+ select p.id,p.author_id from public.posts p join affected_posts a on p.parent_post_id=a.id
+ )
+ select (select count(*)::int from affected_posts where author_id=$1::uuid) as posts,
+ (select count(*)::int from affected_posts where author_id<>$1::uuid) as other_replies,
+ (select count(*)::int from public.messages where sender_id=$1::uuid) as messages,
+ (select count(*)::int from public.conversations where $1::uuid=any(participants)) as conversations,
+ (select count(*)::int from public.media_assets where owner_id=$1::uuid) as uploads,
+ (select count(*)::int from public.posts p cross join lateral unnest(p.media_urls) m(url) where p.author_id=$1::uuid and m.url !~* '^https?://') as legacy_media_refs,
+ exists(select 1 from public.user_roles where user_id=$1::uuid and role='admin') as is_admin
+ where exists(select 1 from public.account_deletion_requests where user_id=$1::uuid and status in ('pending','in_review'))`,[data.userId]);
+ if(!result)throw new Error("No active deletion request.");
+ return result;
+ });

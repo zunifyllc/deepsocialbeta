@@ -13,6 +13,8 @@ async function handle(request: Request): Promise<Response> {
     return new Response("Not Found", { status: 404 });
   }
   const path = pathname.slice("/api/auth/".length);
+  // Prevent a provider-only deletion from orphaning the separate social database and uploaded files.
+  if(path==="delete-user"||path==="delete-user/callback")return Response.json({error:"Use Account deletion in profile settings."},{status:409});
   return handleAuthProxyRequest({
     request,
     path,
