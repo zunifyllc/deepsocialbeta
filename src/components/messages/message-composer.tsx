@@ -14,7 +14,7 @@ export function MessageComposer({ onSend, disabled }: MessageComposerProps) {
 
   const submit = async () => {
     const content = value.trim();
-    if (!content || isSending) return;
+    if (!content || isSending || disabled) return;
     setIsSending(true);
     try {
       await onSend(content);
