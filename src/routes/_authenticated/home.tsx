@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+import { FeedAdsAfter } from "@/components/ads/feed-ads";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
@@ -64,13 +66,15 @@ function HomePage() {
       </div>
 
       <div>
-        {posts?.map((post) => (
+        {posts?.filter(post => !!post.author).map((post, index) => (
+          <Fragment key={post.feedKey ?? post.id}>
           <PostCard
-            key={post.feedKey ?? post.id}
             post={post}
             onDelete={handleDelete}
             onRepostChange={() => queryClient.invalidateQueries({ queryKey: ["feed"] })}
           />
+          <FeedAdsAfter position={index + 1} />
+          </Fragment>
         ))}
         {posts?.length === 0 && (
           <div className="p-8 text-center text-muted-foreground">
