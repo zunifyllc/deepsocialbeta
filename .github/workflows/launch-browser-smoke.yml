@@ -13,6 +13,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.56.1
-      - run: npx playwright install --with-deps chromium
-      - run: node scripts/launch-browser-smoke.mjs
+      - name: Install isolated browser test dependencies
+        run: |
+          mkdir -p "$RUNNER_TEMP/deepsocial-smoke"
+          cp scripts/launch-browser-smoke.mjs "$RUNNER_TEMP/deepsocial-smoke/"
+          cd "$RUNNER_TEMP/deepsocial-smoke"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Verify production read-only browser flows with mocked ads
+        run: node "$RUNNER_TEMP/deepsocial-smoke/launch-browser-smoke.mjs"
