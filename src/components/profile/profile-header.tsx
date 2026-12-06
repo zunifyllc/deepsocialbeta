@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Calendar, MapPin, Link as LinkIcon, Users } from "lucide-react";
 import { format } from "date-fns";
@@ -47,6 +47,8 @@ export function ProfileHeader({
   const isOwner = user?.id === profile.id;
   const [imageError, setImageError] = useState({ banner: false, avatar: false });
 
+  useEffect(()=>setImageError({banner:false,avatar:false}),[profile.id,profile.avatar_url,profile.banner_url]);
+
   const { data: privacyState } = useRelationshipState(profile.id);
   const blocked = !!profile.blockState || !!privacyState?.isBlocked || !!privacyState?.blockedByThem;
 
@@ -64,11 +66,11 @@ export function ProfileHeader({
         </Link>
         <div>
           <h1 className="text-xl font-bold leading-tight">{profile.display_name ?? profile.username}</h1>
-          <p className="text-sm text-muted-foreground">0 posts</p>
+          <p className="text-sm text-muted-foreground">@{profile.username}</p>
         </div>
       </div>
 
-      <div className="relative h-32 bg-muted sm:h-48">
+      <div className="relative h-32 overflow-hidden bg-gradient-to-br from-primary/15 via-accent to-muted sm:h-48">
         {profile.banner_url && !imageError.banner && (
           <img
             src={profile.banner_url}
@@ -79,8 +81,9 @@ export function ProfileHeader({
         )}
       </div>
 
-      <div className="relative px-4 pb-4">
-        <div className="pointer-events-none absolute -top-16 left-4 h-32 w-32 overflow-hidden rounded-full border-4 border-background bg-muted">
+      <div className="flow-root px-4 pb-5 sm:px-6">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-3">
+        <div data-testid="profile-avatar" className="relative -mt-10 h-24 w-24 shrink-0 overflow-hidden rounded-xl border-4 border-background bg-muted shadow-sm sm:-mt-14 sm:h-32 sm:w-32">
           {profile.avatar_url && !imageError.avatar ? (
             <img
               src={profile.avatar_url}
@@ -95,11 +98,11 @@ export function ProfileHeader({
           )}
         </div>
 
-        <div className="relative z-10 mt-20 flex flex-wrap justify-end gap-2">
+        <div className="flex min-w-0 flex-wrap justify-end gap-2 pt-3">
           {isOwner ? (
             <>
               <Link to="/analytics/profile/$username" params={{ username: profile.username }}>
-                <Button variant="outline" className="rounded-full border-border bg-transparent font-bold text-foreground hover:bg-accent">
+                <Button variant="outline" className="rounded-md border-border bg-transparent font-bold text-foreground hover:bg-accent">
                   Analytics
                 </Button>
               </Link>
@@ -123,8 +126,10 @@ export function ProfileHeader({
           )}
         </div>
 
-        <div className="mt-4">
-          <h2 className="text-xl font-bold leading-tight">
+        </div>
+
+        <div data-testid="profile-name" className="mt-4 min-w-0">
+          <h2 className="break-words text-xl font-bold leading-tight sm:text-2xl">
             {profile.display_name ?? profile.username}
             {profile.is_verified && (
               <svg className="ml-1 inline h-5 w-5 text-primary" fill="currentColor" viewBox="0 0 24 24">
@@ -133,7 +138,7 @@ export function ProfileHeader({
             )}
           </h2>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <p className="text-muted-foreground">@{profile.username}</p>
+            <p className="break-all text-muted-foreground">@{profile.username}</p>
             {profile.pronouns && (
               <>
                 <span className="text-muted-foreground">·</span>
@@ -193,17 +198,17 @@ export function ProfileHeader({
         </div>
       </div>
 
-      <div className="mt-4 flex border-b border-border">
+      <div className="mt-1 flex overflow-x-auto border-b border-border">
         {(["posts", "replies", "media", "reposts", "likes"] as const).map((tab) => (
           <button
             key={tab}
             onClick={() => onTabChange(tab)}
-            className={`relative flex-1 py-4 text-center text-sm font-medium capitalize transition-colors hover:bg-accent/50 ${
+            className={`relative min-w-14 flex-1 px-2 py-3 text-center text-sm font-medium capitalize transition-colors hover:bg-accent/50 ${
               activeTab === tab ? "font-bold text-foreground" : "text-muted-foreground"
             }`}
           >
             {tab}
-            {activeTab === tab && <div className="absolute bottom-0 left-1/2 h-1 w-16 -translate-x-1/2 rounded-full bg-primary" />}
+            {activeTab === tab && <div className="absolute bottom-0 left-1/2 h-0.5 w-10 -translate-x-1/2 rounded-sm bg-primary" />}
           </button>
         ))}
       </div>

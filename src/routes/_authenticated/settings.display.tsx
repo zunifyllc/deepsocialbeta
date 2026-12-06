@@ -15,7 +15,7 @@ export const Route = createFileRoute("/_authenticated/settings/display")({
   head: () => ({
     meta: [
       { title: "Display settings / DeepSocial" },
-      { name: "description", content: "Pick your accent color and choose between dark and true-black themes." },
+      { name: "description", content: "Pick your accent color and choose a light or soft dim theme." },
       { property: "og:title", content: "Display settings / DeepSocial" },
       { property: "og:description", content: "Pick your accent color and choose between dark and true-black themes." },
       { property: "og:type", content: "website" },
@@ -34,6 +34,7 @@ function DisplaySettingsPage() {
   const [isSaving, setIsSaving] = useState(false);
 
   const persist = async (next: { accentColor?: string; themeMode?: ThemeMode }) => {
+    const previous={accentColor,themeMode};
     setTheme(next);
     setIsSaving(true);
     setMessage("");
@@ -47,6 +48,7 @@ function DisplaySettingsPage() {
       await refreshProfile();
       setMessage("Display preferences saved.");
     } catch (err) {
+      setTheme(previous);
       setMessage(err instanceof Error ? err.message : "Could not save display preferences.");
     } finally {
       setIsSaving(false);
@@ -84,7 +86,7 @@ function DisplaySettingsPage() {
                 disabled={isSaving}
                 aria-label={preset.label}
                 aria-pressed={accentColor.toLowerCase() === preset.value}
-                className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-border transition-transform hover:scale-105"
+                className="flex h-11 w-11 items-center justify-center rounded-lg border-2 border-border transition-transform hover:scale-105"
                 style={{ backgroundColor: preset.value }}
               >
                 {accentColor.toLowerCase() === preset.value && <Check className="h-5 w-5 text-background" />}
@@ -104,7 +106,7 @@ function DisplaySettingsPage() {
                 className="w-40 rounded-md border-border bg-background"
               />
             </div>
-            <Button onClick={applyCustom} disabled={isSaving} className="rounded-full px-5 font-bold">
+            <Button onClick={applyCustom} disabled={isSaving} className="rounded-md px-5 font-bold">
               Apply
             </Button>
             <div
@@ -119,15 +121,15 @@ function DisplaySettingsPage() {
           <div className="grid grid-cols-2 gap-3">
             {(
               [
-                { value: "dark", label: "Dark", hint: "Standard dark theme" },
-                { value: "black", label: "Black", hint: "True black for OLED screens" },
+                { value: "light", label: "Light", hint: "Clean white surfaces" },
+                { value: "dim", label: "Dim", hint: "Soft slate, never pure black" },
               ] as { value: ThemeMode; label: string; hint: string }[]
             ).map((option) => (
               <button
                 key={option.value}
                 onClick={() => persist({ themeMode: option.value })}
                 disabled={isSaving}
-                className={`rounded-2xl border-2 p-4 text-left transition-colors ${
+                className={`rounded-lg border p-4 text-left transition-colors ${
                   themeMode === option.value ? "border-primary" : "border-border hover:bg-muted/20"
                 }`}
               >

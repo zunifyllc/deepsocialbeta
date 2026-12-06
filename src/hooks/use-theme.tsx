@@ -1,7 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { useAuth } from "@/hooks/use-auth";
 
-export type ThemeMode = "dark" | "black";
+export type ThemeMode = "light" | "dim";
+// Legacy dark/black preferences used the old all-black design. Migrate visually to light.
+export function normalizeThemeMode(value:unknown):ThemeMode{return value==="dim"?"dim":"light";}
 
 export const ACCENT_PRESETS: { label: string; value: string }[] = [
   { label: "Blue", value: "#1d9bf0" },
@@ -12,7 +14,7 @@ export const ACCENT_PRESETS: { label: string; value: string }[] = [
   { label: "Green", value: "#00ba7c" },
 ];
 
-export const DEFAULT_ACCENT = "#1d9bf0";
+export const DEFAULT_ACCENT = "#2563eb";
 const STORAGE_KEY = "deepsocial.theme";
 
 export function isHexColor(value: string): boolean {
@@ -27,21 +29,38 @@ interface ThemeContextValue {
 
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
+function luminance(rgb:number[]){return rgb.map(v=>{const c=v/255;return c<=0.04045?c/12.92:((c+0.055)/1.055)**2.4;}).reduce((s,v,i)=>s+v*[0.2126,0.7152,0.0722][i]!,0);}
+function accessibleAccent(hex:string,mode:ThemeMode){
+ let rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));
+ // Keep custom hue while ensuring white-surface contrast for light mode
+ // and text contrast against the dim background in optional dim mode.
+ const target=mode==="light"?0:255;
+ for(let i=0;i<100;i++){
+  const l=luminance(rgb);
+  if(mode==="light"?1.05/(l+0.05)>=4.5:(l+0.05)/(0.018+0.05)>=4.5)break;
+  rgb=rgb.map(v=>Math.round(v+(target-v)*0.10));
+ }
+ return {color:"#"+rgb.map(v=>v.toString(16).padStart(2,"0")).join(""),foreground:luminance(rgb)>0.179?"#111827":"#ffffff"};
+}
 function applyTheme(accentColor: string, themeMode: ThemeMode) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
-  root.style.setProperty("--primary", accentColor);
-  root.style.setProperty("--ring", accentColor);
-  root.style.setProperty("--sidebar-primary", accentColor);
-  root.style.setProperty("--sidebar-ring", accentColor);
+  const accent=accessibleAccent(accentColor,themeMode);
+  root.style.setProperty("--primary",accent.color);
+  root.style.setProperty("--primary-foreground",accent.foreground);
+  root.style.setProperty("--ring",accent.color);
+  root.style.setProperty("--sidebar-primary",accent.color);
+  root.style.setProperty("--sidebar-ring",accent.color);
   root.dataset["accent"] = accentColor;
-  root.classList.toggle("theme-black", themeMode === "black");
+  root.classList.remove("theme-black");
+  root.classList.toggle("dark", themeMode === "dim");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content",themeMode==="dim"?"#202936":"#ffffff");
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const { profile } = useAuth();
   const [accentColor, setAccentColor] = useState(DEFAULT_ACCENT);
-  const [themeMode, setThemeMode] = useState<ThemeMode>("dark");
+  const [themeMode, setThemeMode] = useState<ThemeMode>("light");
 
   // Hydrate from localStorage after mount (avoids SSR mismatch).
   useEffect(() => {
@@ -50,7 +69,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       if (!raw) return;
       const saved = JSON.parse(raw) as { accentColor?: string; themeMode?: ThemeMode };
       if (saved.accentColor && isHexColor(saved.accentColor)) setAccentColor(saved.accentColor);
-      if (saved.themeMode === "black" || saved.themeMode === "dark") setThemeMode(saved.themeMode);
+      setThemeMode(normalizeThemeMode(saved.themeMode));
     } catch {
       /* ignore malformed storage */
     }
@@ -60,7 +79,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!profile) return;
     if (profile.accent_color && isHexColor(profile.accent_color)) setAccentColor(profile.accent_color);
-    if (profile.theme_mode === "black" || profile.theme_mode === "dark") setThemeMode(profile.theme_mode);
+    setThemeMode(normalizeThemeMode(profile.theme_mode));
   }, [profile]);
 
   useEffect(() => {

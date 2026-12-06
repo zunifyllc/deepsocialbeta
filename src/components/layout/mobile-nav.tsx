@@ -3,7 +3,7 @@ import {Home,Search,Bell,Mail,Ellipsis} from "lucide-react";
 import {useAuth} from "@/hooks/use-auth";
 import {MoreMenu,isMoreRoute} from "./more-menu";
 const items=[{icon:Home,label:"Home",to:"/home"},{icon:Search,label:"Explore",to:"/explore"},{icon:Bell,label:"Notifications",to:"/notifications"},{icon:Mail,label:"Messages",to:"/messages"}] as const;
-const cls=(active:boolean)=>`flex min-h-11 min-w-11 items-center justify-center rounded-full p-2 transition-colors hover:bg-accent ${active?"font-bold text-foreground":"text-muted-foreground"}`;
+const cls=(active:boolean)=>`flex min-h-11 min-w-11 items-center justify-center rounded-md p-2 transition-colors hover:bg-accent ${active?"font-bold text-foreground":"text-muted-foreground"}`;
 export function MobileNav(){
  const {user,profile}=useAuth(),location=useLocation();
  if(!user)return null;

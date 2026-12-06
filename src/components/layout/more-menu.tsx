@@ -26,7 +26,7 @@ export function MoreMenu({children,mobile=false}:{children:ReactNode;mobile?:boo
  if(!user)return null;
  return <DropdownMenu modal={false}>
  <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
- <DropdownMenuContent side={mobile?"top":"right"} align={mobile?"end":"start"} sideOffset={8} collisionPadding={12} className="z-[60] w-64 max-w-[calc(100vw-24px)] rounded-xl p-2 [scrollbar-width:thin]">
+ <DropdownMenuContent side={mobile?"top":"right"} align={mobile?"end":"start"} sideOffset={8} collisionPadding={12} className="z-[60] w-64 max-w-[calc(100vw-24px)] rounded-lg p-2 [scrollbar-width:thin]">
  <DropdownMenuLabel className="truncate">{profile?.display_name??profile?.username??"Your account"}</DropdownMenuLabel>
  {mobile&&<>
  <DropdownMenuItem asChild><Link to="/home" hash="compose"><Feather/>Create post</Link></DropdownMenuItem>
