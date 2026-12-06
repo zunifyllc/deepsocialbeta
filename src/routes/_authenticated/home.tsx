@@ -1,3 +1,4 @@
+import { FeedAdvertisingNotice } from "@/components/ads/feed-advertising-notice";
 import { Fragment } from "react";
 import { FeedAdsAfter } from "@/components/ads/feed-ads";
 import { createFileRoute } from "@tanstack/react-router";
@@ -65,6 +66,7 @@ function HomePage() {
         <PostComposer onSuccess={() => queryClient.invalidateQueries({ queryKey: ["feed"] })} />
       </div>
 
+      <FeedAdvertisingNotice />
       <div>
         {posts?.filter(post => !!post.author).map((post, index) => (
           <Fragment key={post.feedKey ?? post.id}>

@@ -12,6 +12,7 @@ function sanitizeUsername(value: string) {
 /** Creates the Neon profile for a new auth user, with the same id. */
 async function createProfileFor(user: { id: string; name: string; email: string; image?: string | null | undefined }) {
   const { one } = await import("@/lib/neon/core.server");
+  if(await one(`select 1 from public.account_erasure_jobs where user_id=$1::uuid`,[user.id])) throw new Error("Account erasure is in progress or completed.");
   if (await one(`select 1 from profiles where id = $1::uuid`, [user.id])) return;
   const fromName = sanitizeUsername(user.name ?? "");
   let base = /^[a-z0-9_]{3,15}$/.test(fromName) ? fromName : sanitizeUsername(user.email.split("@")[0] ?? "");
@@ -89,6 +90,8 @@ export async function getSessionUserId(headers: Headers): Promise<string | null>
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(user.id)) {
     return null;
   }
+  const {one}=await import("./neon/core.server");
+  if(await one(`select 1 from public.account_erasure_jobs where user_id=$1::uuid`,[user.id]))return null;
   // Managed Auth lives in `neondb.neon_auth` and does not run the old app's
   // user.create database hook. Provision the corresponding social profile on
   // the first verified request; never create one from unauthenticated input.

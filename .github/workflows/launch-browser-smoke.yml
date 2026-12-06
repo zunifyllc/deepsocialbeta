@@ -1,0 +1,25 @@
+name: Launch read-only browser smoke
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - qa/launch-browser-20261206
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install isolated browser test dependencies
+        run: |
+          mkdir -p "$RUNNER_TEMP/deepsocial-smoke"
+          cp scripts/launch-browser-smoke.mjs "$RUNNER_TEMP/deepsocial-smoke/"
+          cd "$RUNNER_TEMP/deepsocial-smoke"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Verify production read-only browser flows with mocked ads
+        run: node "$RUNNER_TEMP/deepsocial-smoke/launch-browser-smoke.mjs"
