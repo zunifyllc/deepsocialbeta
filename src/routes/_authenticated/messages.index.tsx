@@ -1,12 +1,16 @@
+import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { formatDistanceToNowStrict } from "date-fns";
-import { Mail } from "lucide-react";
+import { Mail,Plus } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
+import {useAuth} from "@/hooks/use-auth";
+import {Button} from "@/components/ui/button";
+import {NewMessageDialog} from "@/components/messages/new-message-dialog";
 import { getConversations } from "@/lib/messages.functions";
 
-const conversationsQueryOptions = () => ({
-  queryKey: ["conversations"],
+const conversationsQueryOptions = (userId:string|undefined) => ({
+  queryKey: ["conversations",userId],
   queryFn: () => getConversations(),
   // Keep inbox previews current while messages are saved in Neon.
   refetchInterval: 10_000,
@@ -26,10 +30,10 @@ export const Route = createFileRoute("/_authenticated/messages/")({
     ],
   }),
   component: MessagesInbox,
-  errorComponent: ({ error }) => (
+  errorComponent: () => (
     <AppShell hideRightSidebar>
       <div role="alert" className="p-8 text-center text-muted-foreground">
-        {(error as Error).message}
+        Could not load messages. Please refresh and try again.
       </div>
     </AppShell>
   ),
@@ -41,20 +45,27 @@ export const Route = createFileRoute("/_authenticated/messages/")({
 });
 
 function MessagesInbox() {
-  const { data: conversations } = useSuspenseQuery(conversationsQueryOptions());
+  const {user}=useAuth();
+  const [tab,setTab]=useState<"inbox"|"requests">("inbox");
+  const [open,setOpen]=useState(false);
+  const {data:all}=useSuspenseQuery(conversationsQueryOptions(user?.id));
+  const requests=all.filter(c=>c.request_state==="pending"&&c.requested_by!==user?.id);
+  const conversations=tab==="requests"?requests:all.filter(c=>c.request_state!=="pending"||c.requested_by===user?.id);
 
   return (
     <AppShell hideRightSidebar>
       <div className="sticky top-0 z-10 border-b border-border bg-background/80 px-4 py-3 backdrop-blur-md">
-        <h1 className="text-xl font-bold">Messages</h1>
+        <div className="flex items-center justify-between"><h1 className="text-xl font-bold">Messages</h1><Button size="icon" aria-label="New message" title="New message" onClick={()=>setOpen(true)}><Plus className="h-5 w-5"/></Button></div>
+        <div className="mt-3 flex gap-2">{(["inbox","requests"] as const).map(t=><button key={t} aria-pressed={t===tab} onClick={()=>setTab(t)} className={`flex-1 rounded-md px-3 py-2 text-sm font-semibold ${t===tab?"bg-accent text-primary":"text-muted-foreground hover:bg-muted"}`}>{t==="inbox"?"Inbox":`Requests (${requests.length})`}</button>)}</div>
       </div>
 
+      {open&&<NewMessageDialog onClose={()=>setOpen(false)}/>}
       {conversations.length === 0 ? (
         <div className="flex flex-col items-center justify-center px-4 py-20 text-center text-muted-foreground">
           <Mail className="h-12 w-12" />
-          <p className="mt-4 text-2xl font-bold text-foreground">Welcome to your inbox!</p>
+          <p className="mt-4 text-2xl font-bold text-foreground">{tab==="requests"?"No message requests":"Welcome to your inbox!"}</p>
           <p className="mt-2 max-w-sm">
-            Visit someone's profile and tap Message to start a private conversation.
+            {tab==="requests"?"New messages from people you do not mutually follow appear here.":"Tap + to find someone and start a conversation."}
           </p>
         </div>
       ) : (
@@ -96,8 +107,9 @@ function MessagesInbox() {
                       </span>
                     )}
                   </div>
+                  {conversation.request_state==="pending"&&<span className="text-xs font-medium text-primary">{tab==="requests"?"Message request":"Awaiting acceptance"}</span>}
                   <p className="truncate text-[15px] text-muted-foreground">
-                    {conversation.last_message?.content ?? "No messages yet"}
+                    {conversation.request_state==="declined"?"Request closed":conversation.last_message?.content??"No messages yet"}
                   </p>
                 </div>
               </Link>

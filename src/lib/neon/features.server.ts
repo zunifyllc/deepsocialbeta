@@ -121,20 +121,24 @@ export async function getNotificationSettingsRow(userId: string) {
 // -------------------------------------------------------------- messages ---
 export async function listConversations(userId: string) {
   return q(
-    `select c.id, c.created_at, c.updated_at,
+    `select c.id, c.created_at, c.updated_at,c.request_state,c.requested_by,
        (select ${participant("pr")} from profiles pr
          where pr.id = (select x from unnest(c.participants) x where x <> $1::uuid limit 1)) as other,
        (select jsonb_build_object('id', m.id, 'content', m.content, 'created_at', m.created_at, 'sender_id', m.sender_id)
          from messages m where m.conversation_id = c.id order by m.created_at desc limit 1) as last_message
-     from conversations c where $1::uuid = any(c.participants)
-     order by c.updated_at desc limit 50`,
+     from conversations c where $1::uuid = any(c.participants) and c.request_state<>'draft'
+       and (c.request_state<>'declined' or c.requested_by=$1::uuid)
+       and not exists(select 1 from public.blocked_users b where (b.blocked_by=$1::uuid and b.blocked_user_id=any(c.participants)) or (b.blocked_user_id=$1::uuid and b.blocked_by=any(c.participants)))
+     order by c.updated_at desc limit 200`,
     [userId],
   );
 }
 
 export async function getConversationFor(userId: string, conversationId: string) {
-  return one<{ id: string; other: Row | null }>(
-    `select c.id,
+  return one<{ id: string; other: Row | null; request_state:import("../messages.functions").RequestState; requested_by:string|null;mutual:boolean;blocked:boolean }>(
+    `select c.id,c.request_state,c.requested_by,
+       exists(select 1 from public.follows f where f.follower_id=$1::uuid and f.following_id=any(c.participants) and f.following_id<>$1::uuid) and exists(select 1 from public.follows f where f.following_id=$1::uuid and f.follower_id=any(c.participants) and f.follower_id<>$1::uuid) as mutual,
+       exists(select 1 from public.blocked_users b where (b.blocked_by=$1::uuid and b.blocked_user_id=any(c.participants)) or (b.blocked_user_id=$1::uuid and b.blocked_by=any(c.participants))) as blocked,
        (select ${participant("pr")} from profiles pr
          where pr.id = (select x from unnest(c.participants) x where x <> $1::uuid limit 1)) as other
      from conversations c where c.id = $2::uuid and $1::uuid = any(c.participants)`,

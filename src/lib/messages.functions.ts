@@ -19,7 +19,10 @@ export interface Message {
   sender?: MessageParticipant | null;
 }
 
+export type RequestState = 'draft'|'pending'|'accepted'|'declined';
 export interface ConversationSummary {
+  request_state: RequestState;
+  requested_by: string|null;
   id: string;
   created_at: string;
   updated_at: string;
@@ -83,7 +86,7 @@ export const getConversation = createServerFn({ method: "GET" })
     const { getConversationFor } = await import("./neon/features.server");
     const conversation = await getConversationFor(context.userId, data.conversationId);
     if (!conversation) throw new Error("Conversation not found");
-    return { id: conversation.id, other: (conversation.other as unknown as MessageParticipant | null) ?? null };
+    return { id: conversation.id, request_state:conversation.request_state,requested_by:conversation.requested_by,mutual:conversation.mutual,blocked:conversation.blocked, other: (conversation.other as unknown as MessageParticipant | null) ?? null };
   });
 
 export const getMessages = createServerFn({ method: "GET" })
@@ -93,3 +96,23 @@ export const getMessages = createServerFn({ method: "GET" })
     const { listMessages } = await import("./neon/features.server");
     return (await listMessages(context.userId, data.conversationId)) as unknown as Message[];
   });
+
+export const respondMessageRequest=createServerFn({method:"POST"}).middleware([requireAuth])
+ .validator(input=>z.object({conversationId:z.string().uuid(),accept:z.boolean()}).parse(input))
+ .handler(async({data,context})=>{
+ const {one}=await import("./neon/core.server");
+ return one<{state:RequestState}>("select public.respond_message_request($1::uuid,$2::uuid,$3::boolean) as state",[data.conversationId,context.userId,data.accept]);
+ });
+export const searchMessagePeople=createServerFn({method:"POST"}).middleware([requireAuth])
+ .validator(input=>z.object({query:z.string().trim().max(100).default("")}).parse(input??{}))
+ .handler(async({data,context})=>{
+ const {q}=await import("./neon/core.server");
+ const term=data.query.replace(/^@/,"").trim();
+ return q<MessageParticipant&{mutual:boolean}>(`select p.id,p.username,p.display_name,p.avatar_url,p.is_verified,
+ exists(select 1 from public.follows f where f.follower_id=$1::uuid and f.following_id=p.id) and exists(select 1 from public.follows f where f.follower_id=p.id and f.following_id=$1::uuid) as mutual
+ from public.profiles p where p.id<>$1::uuid
+ and not exists(select 1 from public.blocked_users b where (b.blocked_by=$1::uuid and b.blocked_user_id=p.id) or (b.blocked_by=p.id and b.blocked_user_id=$1::uuid))
+ and not exists(select 1 from public.muted_users m where m.muted_by=$1::uuid and m.muted_user_id=p.id)
+ and (($2<>'' and (strpos(lower(p.username),lower($2))>0 or strpos(lower(coalesce(p.display_name,'')),lower($2))>0)) or ($2='' and exists(select 1 from public.follows f where f.follower_id=$1::uuid and f.following_id=p.id)))
+ order by (lower(p.username)=lower($2)) desc,mutual desc,p.username,p.id limit 30`,[context.userId,term]);
+ });
