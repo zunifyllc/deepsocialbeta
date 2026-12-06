@@ -76,7 +76,7 @@ function MessagesInbox() {
                 to="/messages/$conversationId"
                 params={{ conversationId: conversation.id }}
                 data-testid="conversation-item"
-                className="flex gap-3 border-b border-border px-4 py-3 transition-colors hover:bg-accent/40"
+                className={`flex gap-3 border-b border-border px-4 py-3 transition-colors hover:bg-accent/40 ${conversation.unread_count>0?"bg-accent/40":""}`}
               >
                 <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full bg-muted">
                   {conversation.other?.avatar_url ? (
@@ -101,6 +101,7 @@ function MessagesInbox() {
                     <span className="truncate text-muted-foreground">
                       @{conversation.other?.username ?? "unknown"}
                     </span>
+                    {conversation.unread_count>0&&<span aria-label={`${conversation.unread_count} unread messages`} className="ml-auto rounded-md bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">{conversation.unread_count>99?"99+":conversation.unread_count}</span>}
                     {conversation.last_message && (
                       <span className="ml-auto shrink-0 text-sm text-muted-foreground">
                         {formatDistanceToNowStrict(new Date(conversation.last_message.created_at))}

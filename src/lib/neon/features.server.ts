@@ -122,10 +122,11 @@ export async function getNotificationSettingsRow(userId: string) {
 export async function listConversations(userId: string) {
   return q(
     `select c.id, c.created_at, c.updated_at,c.request_state,c.requested_by,
+       (select count(*)::int from messages m where m.conversation_id=c.id and m.sender_id<>$1::uuid and m.read_at is null and c.request_state in (\'accepted\',\'pending\')) as unread_count,
        (select ${participant("pr")} from profiles pr
          where pr.id = (select x from unnest(c.participants) x where x <> $1::uuid limit 1)) as other,
        (select jsonb_build_object('id', m.id, 'content', m.content, 'created_at', m.created_at, 'sender_id', m.sender_id)
-         from messages m where m.conversation_id = c.id order by m.created_at desc limit 1) as last_message
+         from messages m where m.conversation_id = c.id order by m.created_at desc,m.id desc limit 1) as last_message
      from conversations c where $1::uuid = any(c.participants) and c.request_state<>'draft'
        and (c.request_state<>'declined' or c.requested_by=$1::uuid)
        and not exists(select 1 from public.blocked_users b where (b.blocked_by=$1::uuid and b.blocked_user_id=any(c.participants)) or (b.blocked_user_id=$1::uuid and b.blocked_by=any(c.participants)))
@@ -146,16 +147,16 @@ export async function getConversationFor(userId: string, conversationId: string)
   );
 }
 
-export async function listMessages(userId: string, conversationId: string) {
-  return q(
-    `select m.id, m.conversation_id, m.sender_id, m.content, m.created_at, ${participant("s")} as sender
-     from messages m
-     join conversations c on c.id = m.conversation_id and $1::uuid = any(c.participants)
-     left join profiles s on s.id = m.sender_id
-     where m.conversation_id = $2::uuid
-     order by m.created_at asc limit 200`,
-    [userId, conversationId],
-  );
+export async function listMessages(userId:string,conversationId:string,beforeId?:string) {
+ const rows=await q(`select m.id,m.conversation_id,m.sender_id,m.content,m.created_at,
+   to_char(m.created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as history_key,
+   case when m.sender_id<>$1::uuid or c.request_state='accepted' then m.read_at else null end as read_at,
+   ${participant("s")} as sender
+   from public.messages m join public.conversations c on c.id=m.conversation_id and $1::uuid=any(c.participants)
+   left join public.profiles s on s.id=m.sender_id
+   where m.conversation_id=$2::uuid and ($3::uuid is null or (m.created_at,m.id)<(select a.created_at,a.id from public.messages a where a.id=$3::uuid and a.conversation_id=c.id))
+   order by m.created_at desc,m.id desc limit 50`,[userId,conversationId,beforeId??null]);
+ return rows.reverse();
 }
 
 // ----------------------------------------------------------------- polls ---
