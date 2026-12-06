@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+import { FeedAdsAfter } from "@/components/ads/feed-ads";
 import { SITE_URL } from "@/lib/site";
 import { createFileRoute } from "@tanstack/react-router";
 import { useSuspenseQuery, useQueryClient } from "@tanstack/react-query";
@@ -64,8 +66,11 @@ function ExplorePage() {
       </div>
 
       <div>
-        {posts?.map((post) => (
-          <PostCard key={post.feedKey ?? post.id} post={post} onDelete={handleDelete} />
+        {posts?.filter(post => !!post.author).map((post, index) => (
+          <Fragment key={post.feedKey ?? post.id}>
+          <PostCard post={post} onDelete={handleDelete} />
+          <FeedAdsAfter position={index + 1} />
+          </Fragment>
         ))}
         {posts?.length === 0 && (
           <div className="p-8 text-center text-muted-foreground">
