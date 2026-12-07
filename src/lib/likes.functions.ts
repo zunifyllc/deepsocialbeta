@@ -9,6 +9,7 @@ export const toggleLike = createServerFn({ method: "POST" })
     await (await import("./neon/safety.server")).consumeSocialQuota(context.userId,"like");
     const W = await import("./neon/writes.server");
     await W.ensureActor(context.userId);
+    await (await import("./post-visibility.server")).assertPublishedPostVisible(data.postId,context.userId);
     const target = await W.postAuthor(data.postId);
     if (!target || target.status !== "published") throw new Error("Post not found");
     if (target.author_id !== context.userId) {
@@ -22,6 +23,7 @@ export const getLikeStatus = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .validator((input) => z.object({ postId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
+    await (await import("./post-visibility.server")).assertPublishedPostVisible(data.postId,context.userId);
     const { isLiked } = await import("./neon/social.server");
     return { liked: await isLiked(context.userId, data.postId) };
   });

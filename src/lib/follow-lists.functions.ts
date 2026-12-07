@@ -12,7 +12,7 @@ export const getFollowList=createServerFn({method:"POST"}).middleware([requireAu
  .validator(input=>z.object({userId:z.string().uuid(),kind:z.enum(["followers","following"]),page:z.number().int().min(0).max(10000).default(0)}).parse(input))
  .handler(async({data,context}):Promise<FollowListResult>=>{
   const {one}=await import("./neon/core.server");
-  const row=await one<{result:Omit<FollowListResult,"hasMore">}>("select public.read_follow_list($1::uuid,$2::uuid,$3::text,$4::integer) as result",[data.userId,context.userId,data.kind,data.page]);
+  const row=await one<{result:Omit<FollowListResult,"hasMore">}>("select case when public.can_view_author_content($1::uuid,$2::uuid) then public.read_follow_list($1::uuid,$2::uuid,$3::text,$4::integer) else jsonb_build_object('visibility','hidden','users','[]'::jsonb) end as result",[data.userId,context.userId,data.kind,data.page]);
   if(!row||row.result.visibility!=="visible")return {visibility:row?.result.visibility??"unavailable",users:[],hasMore:false};
   return {visibility:"visible",users:row.result.users.slice(0,20),hasMore:row.result.users.length>20};
  });

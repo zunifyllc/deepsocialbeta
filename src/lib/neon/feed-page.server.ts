@@ -7,7 +7,7 @@ export async function readFeedPage(input:FeedPageInput,viewer:string|null,hidden
  with events as (
  select p.id as event_id,p.id as post_id,p.created_at as event_at,0 as kind
  from public.posts p
- where p.status='published' and not(p.author_id=any($1::uuid[]))
+ where p.status='published' and public.can_view_published_post(p.id,$4::uuid) and not(p.author_id=any($1::uuid[]))
  and (case when $2='replies' then p.parent_post_id is not null else p.parent_post_id is null end)
  and ($2 not in ('profile','replies','media') or p.author_id=$3::uuid)
  and ($2<>'media' or cardinality(p.media_urls)>0)
@@ -18,6 +18,7 @@ export async function readFeedPage(input:FeedPageInput,viewer:string|null,hidden
  select r.id,r.post_id,r.created_at,1
  from public.reposts r join public.posts p on p.id=r.post_id
  where $2 in ('global','for-you','following','reposts') and p.status='published'
+ and public.can_view_published_post(p.id,$4::uuid) and public.can_view_author_content(r.user_id,$4::uuid)
  and not(p.author_id=any($1::uuid[])) and not(r.user_id=any($1::uuid[]))
  and ($2<>'reposts' or r.user_id=$3::uuid)
  and ($2<>'following' or r.user_id=$4::uuid or exists(select 1 from public.follows f where f.follower_id=$4::uuid and f.following_id=r.user_id))

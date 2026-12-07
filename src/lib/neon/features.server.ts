@@ -49,9 +49,9 @@ export async function searchPosts(term: string, hidden: string[], sort: string, 
   const pattern = `%${escapeLike(term)}%`;
   const order = sort === "latest" ? "p.created_at desc" : "p.like_count desc, p.created_at desc";
   return q(
-    `select ${POST_COLUMNS} ${FROM_POSTS} where p.status = 'published' and p.content ilike $2 and ${notHidden("p.author_id", 1)}
+    `select ${POST_COLUMNS} ${FROM_POSTS} where p.status = 'published' and public.can_view_published_post(p.id,$5::uuid) and p.content ilike $2 and ${notHidden("p.author_id", 1)}
      order by ${order} limit $3 offset $4`,
-    [hidden, pattern, limit, offset],
+    [hidden, pattern, limit, offset,await (await import("../privacy-helpers.server")).getViewerId()],
   );
 }
 
@@ -59,10 +59,10 @@ export async function hashtagPosts(tag: string, limit: number, offset: number, h
   if (!/^[a-z0-9_]{2,50}$/i.test(tag)) return [];
   return q(
     `select ${POST_COLUMNS} ${FROM_POSTS} where p.status = 'published'
-     and p.parent_post_id is null and ${notHidden("p.author_id", 4)}
+     and p.parent_post_id is null and public.can_view_published_post(p.id,$5::uuid) and ${notHidden("p.author_id", 4)}
      and p.content ~* $1
      order by p.created_at desc, p.id desc limit $2 offset $3`,
-    [`(^|[^A-Za-z0-9_])#${tag}($|[^A-Za-z0-9_])`, limit, offset, hidden],
+    [`(^|[^A-Za-z0-9_])#${tag}($|[^A-Za-z0-9_])`, limit, offset, hidden,await (await import("../privacy-helpers.server")).getViewerId()],
   );
 }
 
@@ -71,7 +71,7 @@ export async function trendingHashtags(limit: number, hidden: string[]) {
     `select lower(t.tag[1]) as hashtag, count(distinct p.id) as post_count
      from public.posts p
      cross join lateral regexp_matches(p.content, '(?:^|[^A-Za-z0-9_])#([A-Za-z0-9_]{2,50})(?![A-Za-z0-9_])', 'g') as t(tag)
-     where p.status='published' and p.created_at > now()-interval '24 hours'
+     where p.status='published' and public.can_view_published_post(p.id,null::uuid) and p.created_at > now()-interval '24 hours'
        and ${notHidden("p.author_id",2)}
      group by lower(t.tag[1]) order by post_count desc, hashtag asc limit $1`,
     [limit, hidden],
@@ -96,7 +96,7 @@ export async function listNotifications(
   return q(
     `${NOTIF_SELECT} where n.user_id = $1::uuid and ${notHidden("n.actor_id", 2)}
        and ($3::text is null or n.type = $3)
-       and (n.post_id is null or (po.status=\'published\' and ${notHidden("po.author_id", 2)}))
+       and (n.post_id is null or (po.status=\'published\' and public.can_view_published_post(po.id,$1::uuid) and ${notHidden("po.author_id", 2)}))
      order by n.created_at desc limit $4 offset $5`,
     [userId, hidden, opts.type ?? null, opts.limit, opts.offset ?? 0],
   );
@@ -162,36 +162,16 @@ export async function listMessages(userId:string,conversationId:string,beforeId?
 }
 
 // ----------------------------------------------------------------- polls ---
-export async function readPollResultsNeon(pollId: string, userId: string | null): Promise<PollResults> {
-  const poll = await one<{ id: string; post_id: string; created_at: string; duration: string | null }>(
-    `select pl.id, pl.post_id, pl.created_at, pl.duration::text as duration
-     from polls pl
-     join posts p on p.id = pl.post_id
-     where pl.id = $1::uuid and p.status = 'published'`,
-    [pollId],
-  );
-  if (!poll) throw new Error("Poll not found");
-  const options = await q<{ id: string; content: string; position: number }>(
-    `select id, content, position from poll_options where poll_id = $1::uuid order by position asc`,
-    [pollId],
-  );
-  const votes = await q<{ option_id: string; user_id: string }>(
-    `select option_id, user_id from poll_votes where poll_id = $1::uuid`,
-    [pollId],
-  );
-  const counts = new Map<string, number>();
-  for (const v of votes) counts.set(v.option_id, (counts.get(v.option_id) ?? 0) + 1);
-  const endsAt = poll.duration ? new Date(endsAtMs(poll.created_at, poll.duration)).toISOString() : null;
-  return {
-    pollId: poll.id,
-    postId: poll.post_id,
-    createdAt: poll.created_at,
-    endsAt,
-    expired: endsAt ? Date.now() > new Date(endsAt).getTime() : false,
-    totalVotes: votes.length,
-    userVotedOptionId: userId ? votes.find((v) => v.user_id === userId)?.option_id ?? null : null,
-    options: options.map((o) => ({ ...o, voteCount: counts.get(o.id) ?? 0 })),
-  };
+export async function readPollResultsNeon(pollId:string,userId:string|null):Promise<PollResults>{
+ const poll=await one<{id:string;post_id:string;created_at:string;duration:string|null;options:{id:string;content:string;position:number;voteCount:number}[];totalVotes:number;userVotedOptionId:string|null}>(`
+ select pl.id,pl.post_id,pl.created_at,pl.duration::text as duration,
+ coalesce((select jsonb_agg(jsonb_build_object('id',o.id,'content',o.content,'position',o.position,'voteCount',(select count(*)::int from public.poll_votes v where v.option_id=o.id and v.poll_id=pl.id)) order by o.position) from public.poll_options o where o.poll_id=pl.id),'[]'::jsonb) as options,
+ (select count(*)::int from public.poll_votes v where v.poll_id=pl.id) as "totalVotes",
+ (select option_id from public.poll_votes where poll_id=pl.id and user_id=$2::uuid limit 1) as "userVotedOptionId"
+ from public.polls pl where pl.id=$1::uuid and public.can_view_published_post(pl.post_id,$2::uuid)`,[pollId,userId]);
+ if(!poll)throw new Error("Poll not found");
+ const endsAt=poll.duration?new Date(endsAtMs(poll.created_at,poll.duration)).toISOString():null;
+ return {pollId:poll.id,postId:poll.post_id,createdAt:poll.created_at,endsAt,expired:endsAt?Date.now()>new Date(endsAt).getTime():false,totalVotes:poll.totalVotes,userVotedOptionId:poll.userVotedOptionId,options:poll.options};
 }
 
 // ----------------------------------------------------------------- lists ---
@@ -232,10 +212,10 @@ export async function listFeedForList(listId: string, limit: number, cursor?: st
   return q(
     `select ${POST_COLUMNS} ${FROM_POSTS}
      where p.author_id in (select user_id from list_members where list_id = $1::uuid)
-       and p.parent_post_id is null and p.status = 'published'
+       and p.parent_post_id is null and p.status = 'published' and public.can_view_published_post(p.id,$4::uuid)
        and ($2::timestamptz is null or p.created_at < $2::timestamptz)
      order by p.created_at desc limit $3`,
-    [listId, cursor ?? null, limit],
+    [listId, cursor ?? null, limit,await (await import("../privacy-helpers.server")).getViewerId()],
   );
 }
 

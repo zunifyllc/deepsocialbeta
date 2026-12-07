@@ -30,6 +30,7 @@ export const votePoll = createServerFn({ method: "POST" })
     await (await import("./neon/safety.server")).consumeSocialQuota(context.userId,"poll");
     const W = await import("./neon/writes.server");
     await W.ensureActor(context.userId);
+    await (await import("./post-visibility.server")).assertPollVisible(data.pollId,context.userId);
     await W.votePoll(context.userId, data.pollId, data.optionId);
     const { readPollResultsNeon } = await import("./neon/features.server");
     return readPollResultsNeon(data.pollId, context.userId);

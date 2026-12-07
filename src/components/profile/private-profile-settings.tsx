@@ -1,0 +1,18 @@
+import {useState} from "react";
+import {useQuery,useMutation,useQueryClient} from "@tanstack/react-query";
+import {useRouter} from "@tanstack/react-router";
+import {useAuth} from "@/hooks/use-auth";
+import {Switch} from "@/components/ui/switch";
+import {Button} from "@/components/ui/button";
+import {getPrivateProfileSettings,setPrivateProfile,removeFollower,getMyFollowersForPrivacy} from "@/lib/private-profile.functions";
+import {toast} from "sonner";
+export function PrivateProfileSettings(){
+ const {user}=useAuth(),client=useQueryClient(),router=useRouter(),[page,setPage]=useState(0),[confirm,setConfirm]=useState<string|null>(null);
+ const key=["private-profile",user?.id];
+ const state=useQuery({queryKey:key,queryFn:()=>getPrivateProfileSettings(),enabled:!!user});
+ const rows=useQuery({queryKey:["privacy-followers",user?.id,page],queryFn:()=>getMyFollowersForPrivacy({data:{page}}),enabled:state.data?.available===true});
+ const save=useMutation({mutationFn:(enabled:boolean)=>setPrivateProfile({data:{enabled}}),onSuccess:async(r)=>{if(r.result!=="saved"){toast.error(r.result==="public_media_exists"?"Existing public media prevents private mode in this preview. No settings changed.":"Could not change privacy.");return;}await client.invalidateQueries();await router.invalidate();toast.success("Profile privacy saved.");},onError:()=>toast.error("Could not change privacy.")});
+ const remove=useMutation({mutationFn:(followerId:string)=>removeFollower({data:{followerId}}),onSuccess:async(r)=>{setConfirm(null);await client.invalidateQueries();toast.success(r.removed?"Follower removed.":"Follower no longer present.");},onError:()=>toast.error("Could not remove follower.")});
+ if(!state.data?.available)return null;
+ return <section className="space-y-4 border-b border-border p-4"><h2 className="text-lg font-bold">Private profile (preview)</h2><p className="text-sm text-muted-foreground">Text posts only. Existing public media prevents enabling this preview. Profile name and avatar remain public. Previously viewed or copied content cannot be recalled. New follows require approval; existing followers retain access. Turning off privacy makes text posts public again.</p><div className="flex items-center justify-between gap-3"><label htmlFor="private-profile">Approved followers only</label><Switch id="private-profile" checked={state.data.privateProfile} disabled={save.isPending} onCheckedChange={v=>save.mutate(v)}/></div><h3 className="font-semibold">Manage followers</h3>{rows.isPending?<p>Loading…</p>:rows.isError?<Button onClick={()=>void rows.refetch()}>Retry</Button>:rows.data?.items.map(p=><div key={p.id} className="flex items-center justify-between gap-3 rounded-md border p-3"><span className="min-w-0 break-words">{p.display_name||p.username} (@{p.username})</span>{confirm===p.id?<div className="flex gap-2"><Button variant="outline" size="sm" onClick={()=>setConfirm(null)}>Cancel</Button><Button variant="destructive" size="sm" disabled={remove.isPending} onClick={()=>remove.mutate(p.id)}>Confirm</Button></div>:<Button size="sm" variant="outline" onClick={()=>setConfirm(p.id)}>Remove</Button>}</div>)}{(page>0||rows.data?.more)&&<div className="flex justify-between"><Button variant="outline" disabled={!page} onClick={()=>setPage(p=>p-1)}>Previous</Button><Button variant="outline" disabled={!rows.data?.more} onClick={()=>setPage(p=>p+1)}>Next</Button></div>}</section>;
+}

@@ -11,6 +11,7 @@ export const recordPostImpression = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const W = await import("./neon/writes.server");
     await W.ensureActor(context.userId);
+    await (await import("./post-visibility.server")).assertPublishedPostVisible(data.postId,context.userId);
     const post = await W.postAuthor(data.postId);
     if (post && post.author_id !== context.userId) {
       const { isBlockedBetween } = await import("./privacy-helpers.server");
