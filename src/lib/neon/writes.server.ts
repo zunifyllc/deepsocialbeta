@@ -177,16 +177,9 @@ export async function toggleLike(userId: string, postId: string) {
   });
 }
 
-export async function toggleFollow(userId: string, followingId: string) {
-  return withTransaction(async (tx) => {
-    const removed = await txq(tx, `delete from follows where follower_id = $1 and following_id = $2 returning id`, [
-      userId, followingId,
-    ]);
-    if (removed.length) return { following: false };
-    await txq(tx, `insert into follows (follower_id, following_id) values ($1, $2)`, [userId, followingId]);
-    await notify(tx, followingId, userId, "follow", null);
-    return { following: true };
-  });
+export async function toggleFollow(userId:string,followingId:string){
+ const row=await one<{state:{following:boolean;requested:boolean}}>("select public.toggle_approved_follow($1::uuid,$2::uuid) as state",[userId,followingId]);
+ if(!row)throw new Error("Follow unavailable");return row.state;
 }
 
 /** Repost counts are kept by the reposts trigger. */

@@ -9,10 +9,13 @@ export function FollowButton({userId,initialFollowing}:{userId:string;initialFol
  const {user}=useAuth(), client=useQueryClient();
  const toggle=useServerFn(toggleFollow),status=useServerFn(getFollowStatus);
  const key=["follow-status",user?.id,userId];
- const state=useQuery({queryKey:key,queryFn:()=>status({data:{followingId:userId}}),enabled:!!user&&user.id!==userId,staleTime:30_000,
-  ...(initialFollowing!==undefined?{initialData:{following:initialFollowing,followedBy:false}}:{})});
+ const state=useQuery({queryKey:key,queryFn:()=>status({data:{followingId:userId}}),enabled:!!user&&user.id!==userId,staleTime:0,
+  ...(initialFollowing!==undefined?{initialData:{following:initialFollowing,followedBy:false,requested:false,requiresApproval:false}}:{})});
  const mutation=useMutation({mutationFn:()=>toggle({data:{followingId:userId}}),onSuccess:result=>{
-   client.setQueryData(key,{...state.data,following:result.following});
+   client.setQueryData(key,{...state.data,following:result.following,requested:result.requested});
+   void client.invalidateQueries({queryKey:["follow-status"]});
+   void client.invalidateQueries({queryKey:["follow-requests"]});
+   if(result.requested)toast.success("Follow request sent");
    void client.invalidateQueries({queryKey:["follow-counts",userId]});
    void client.invalidateQueries({queryKey:["follow-counts",user?.id]});
    void client.invalidateQueries({queryKey:["follow-list"]});
@@ -21,7 +24,9 @@ export function FollowButton({userId,initialFollowing}:{userId:string;initialFol
  },onError:()=>toast.error("Could not update follow. Please try again.")});
  if(!user||user.id===userId)return null;
  const following=!!state.data?.following;
- return <Button type="button" aria-label={following?"Unfollow account":"Follow account"} onClick={()=>state.isError?void state.refetch():mutation.mutate()}
-   disabled={state.isLoading||mutation.isPending} variant={following?"outline":"default"}
-   className="shrink-0 rounded-full px-4 font-bold">{state.isLoading||mutation.isPending?"…":state.isError?"Retry":following?"Following":"Follow"}</Button>;
+ const requested=!!state.data?.requested;
+ const label=following?"Following":requested?"Requested":state.data?.requiresApproval?"Request follow":"Follow";
+ return <Button type="button" aria-label={following?"Unfollow account":requested?"Cancel follow request":label} onClick={()=>state.isError?void state.refetch():mutation.mutate()}
+   disabled={state.isFetching||mutation.isPending} variant={following||requested?"outline":"default"}
+   className="shrink-0 rounded-full px-4 font-bold">{state.isLoading||mutation.isPending?"…":state.isError?"Retry":label}</Button>;
 }
