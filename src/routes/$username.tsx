@@ -6,9 +6,10 @@ import { AppShell } from "@/components/layout/app-shell";
 import { ProfileHeader } from "@/components/profile/profile-header";
 import { PostCard } from "@/components/posts/post-card";
 import { getProfileByUsername, getPinnedPost } from "@/lib/profiles.functions";
-import { getUserPosts, getUserLikedPosts, deletePost } from "@/lib/posts.functions";
+import { getUserLikedPosts, deletePost } from "@/lib/posts.functions";
 import { getFollowCounts } from "@/lib/follows.functions";
-import { getUserReposts } from "@/lib/reposts.functions";
+import {useFeedPages} from "@/hooks/use-feed-pages";
+import {FeedMore} from "@/components/posts/feed-more";
 import type { ProfileTab } from "@/components/profile/profile-header";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/hooks/use-auth";
@@ -30,21 +31,10 @@ export const Route = createFileRoute("/$username")({
   loader: async ({ params, context }) => {
     const profile = await getProfileByUsername({ data: { username: params.username } });
     if (!profile) throw notFound();
-    await context.queryClient.ensureQueryData(userPostsQueryOptions(profile.id));
     await context.queryClient.ensureQueryData(followCountsQueryOptions(profile.id));
     return { profile };
   },
   component: ProfilePage,
-});
-
-const userPostsQueryOptions = (userId: string) => ({
-  queryKey: ["user-posts", userId],
-  queryFn: () => getUserPosts({ data: { userId } }),
-});
-
-const userRepostsQueryOptions = (userId: string) => ({
-  queryKey: ["user-reposts", userId],
-  queryFn: () => getUserReposts({ data: { userId } }),
 });
 
 const pinnedPostQueryOptions = (userId: string) => ({
@@ -68,9 +58,9 @@ function ProfilePage() {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState<ProfileTab>("posts");
   const queryClient = useQueryClient();
-  const { data: posts } = useSuspenseQuery(userPostsQueryOptions(profile.id));
+  const mode=activeTab==="posts"||activeTab==="likes"?"profile":activeTab;
+  const feed=useFeedPages(["user-posts",profile.id,mode],{mode,userId:profile.id},activeTab!=="likes");
   const { data: counts } = useSuspenseQuery(followCountsQueryOptions(profile.id));
-  const { data: reposts } = useQuery(userRepostsQueryOptions(profile.id));
   const { data: pinnedPost } = useQuery(pinnedPostQueryOptions(profile.id));
   const isOwnProfile = user?.id === profile.id;
   const { data: likedPosts } = useQuery(likedPostsQueryOptions(profile.id, activeTab === "likes" && isOwnProfile));
@@ -104,14 +94,7 @@ function ProfilePage() {
     queryClient.invalidateQueries({ queryKey: ["user-reposts", profile.id] });
   };
 
-  const filteredPosts =
-    activeTab === "reposts"
-      ? reposts ?? []
-      : activeTab === "media"
-      ? posts?.filter((p) => p.media_urls && p.media_urls.length > 0)
-      : activeTab === "likes"
-      ? likedPosts ?? []
-      : posts;
+  const filteredPosts=activeTab==="likes"?likedPosts??[]:feed.items.filter(p=>!(activeTab==="posts"&&p.id===pinnedPost?.id));
 
   return (
     <AppShell>
@@ -164,7 +147,10 @@ function ProfilePage() {
             />
           ))
         )}
-        {filteredPosts?.length === 0 && (activeTab !== "likes" || isOwnProfile) && (
+        {activeTab!=="likes"&&feed.isPending&&<p className="p-8 text-center text-muted-foreground">Loading posts…</p>}
+        {activeTab!=="likes"&&feed.isError&&!feed.isFetchNextPageError&&<p role="alert" className="p-4 text-center">Could not load posts. <button className="underline" onClick={()=>void feed.refetch()}>Retry</button></p>}
+        {activeTab!=="likes"&&<FeedMore {...feed}/>}
+        {(!feed.isPending||activeTab==="likes")&&!feed.isError&&!(activeTab==="posts"&&pinnedPost)&&filteredPosts?.length === 0 && (activeTab !== "likes" || isOwnProfile) && (
           <div className="p-8 text-center text-muted-foreground">
             <p className="text-xl font-bold">No posts yet</p>
             <p className="mt-2">
