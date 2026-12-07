@@ -20,3 +20,10 @@ export function PrivateMessageAttachment({id,mime}:{id:string;mime:string}){
  if(failed)return <Button variant="outline" size="sm" onClick={()=>{setFailed(false);setAttempt(a=>a+1);}}>Attachment unavailable · Retry</Button>;
  return mime.startsWith("image/")?<img key={attempt} src={url} alt="Private photo attachment" loading="lazy" className="mt-2 max-h-80 w-auto max-w-full rounded-md object-contain" onError={()=>setFailed(true)}/>:<video key={attempt} src={url} controls playsInline preload="metadata" className="mt-2 max-h-80 max-w-full rounded-md" onError={()=>setFailed(true)}/>;
 }
+export function ReportedAttachment({reportId,mime}:{reportId:string;mime:string}){
+ const [opened,setOpened]=useState(false),[failed,setFailed]=useState(false);
+ if(!opened)return <Button variant="outline" size="sm" onClick={()=>setOpened(true)}>View reported attachment</Button>;
+ if(failed)return <Button variant="outline" size="sm" onClick={()=>{setFailed(false);setOpened(false);}}>Attachment unavailable · Retry</Button>;
+ const src="/api/private-dm-media?"+new URLSearchParams({reportId});
+ return mime.startsWith("image/")?<img src={src} alt="Reported image evidence" className="max-h-80 max-w-full rounded-md" onError={()=>setFailed(true)}/>:<video src={src} controls playsInline preload="metadata" className="max-h-80 max-w-full rounded-md" onError={()=>setFailed(true)}/>;
+}

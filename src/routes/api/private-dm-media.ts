@@ -11,13 +11,24 @@ async function handle(request:Request){
  if(!privateMediaConfigured())return error(503,"Private attachments unavailable");
  if(request.method==="GET"){
   if(url.searchParams.get("status")==="1")return Response.json({enabled:true},{headers});
-  const id=url.searchParams.get("id");if(!validMediaId(id))return error(404,"Attachment unavailable");
-  const asset=await one<{mime:string;byte_size:number}>("select mime,byte_size from public.private_dm_media where id=$1::uuid and public.can_access_dm_attachment(id,$2::uuid)",[id,viewer]);if(!asset)return error(404,"Attachment unavailable");
+  const reportId=url.searchParams.get("reportId");
+  const id=url.searchParams.get("id");
+  const findAsset=async()=>{
+   if(reportId!==null){
+    if(!validMediaId(reportId)||!await (await import("@/lib/neon/features.server")).hasAdminRole(viewer))return null;
+    return one<{id:string;mime:string;byte_size:number}>(`select a.id,a.mime,a.byte_size from public.message_reports r join public.private_dm_media a on a.id=r.reported_media_id where r.id=$1::uuid and a.state='ready' and a.report_hold and a.cleanup_claim is null`,[reportId]);
+   }
+   if(!validMediaId(id))return null;
+   return one<{id:string;mime:string;byte_size:number}>("select id,mime,byte_size from public.private_dm_media where id=$1::uuid and public.can_access_dm_attachment(id,$2::uuid)",[id,viewer]);
+  };
+  const asset=await findAsset();if(!asset)return error(404,"Attachment unavailable");
   const range=request.headers.get("range");
   if(range&&!/^bytes=(?:\d{1,10}-\d{0,10}|-\d{1,10})$/.test(range))return error(416,"Invalid range");
-  const upstream=await objectRequest(id,"GET",range?{range}:{});
+  const upstream=await objectRequest(asset.id,"GET",range?{range}:{});
   if(upstream.status===416){await upstream.body?.cancel();return error(416,"Invalid range");}
   if(!upstream.ok||![200,206].includes(upstream.status)){await upstream.body?.cancel();return error(404,"Attachment unavailable");}
+  // Recheck permissions after waiting for storage, before streaming any bytes.
+  const fresh=await findAsset();if(!fresh||fresh.id!==asset.id){await upstream.body?.cancel();return error(404,"Attachment unavailable");}
   const out=new Headers(headers);out.set("Content-Type",asset.mime);out.set("Content-Disposition","inline");out.set("Accept-Ranges","bytes");
   for(const key of ["content-length","content-range"]){const value=upstream.headers.get(key);if(value)out.set(key,value);}
   return new Response(upstream.body,{status:upstream.status,headers:out});
@@ -47,7 +58,8 @@ async function handle(request:Request){
   // Keep failed reservations counted until a cleanup operator verifies deletion.
   const state=await one<{state:string}>("select state from public.private_dm_media where id=$1::uuid and owner_id=$2::uuid",[id,viewer]).catch(()=>null);
   if(state?.state==="ready")return Response.json({ok:true},{headers});
-  if(state?.state==="reserved")try{const removed=await objectRequest(id,"DELETE");await removed.body?.cancel();if(removed.ok||removed.status===404)await one("update public.private_dm_media set state='removed' where id=$1::uuid and owner_id=$2::uuid and state='reserved' returning id",[id,viewer]);}catch{}
+  // Never race deletion against an in-flight finalize. An expired reservation
+  // becomes eligible for the separately authorized cleanup worker.
   return error(503,"Attachment could not be sent");
  }
 }
