@@ -9,6 +9,7 @@ export const POST_COLUMNS = `
   coalesce(p.media_urls, '{}'::text[]) as media_urls,
   array(select m.public_url from public.media_assets m where m.public_url=any(p.media_urls) and m.media_kind='video' and m.owner_id=p.author_id) as video_urls,
   p.like_count,
+  coalesce((select jsonb_object_agg(reaction,n) from (select reaction,count(*)::int as n from public.post_reactions where post_id=p.id group by reaction) reaction_counts),'{}'::jsonb) as reactions,
   p.reply_count,
   p.repost_count,
   p.created_at,

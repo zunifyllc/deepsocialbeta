@@ -1,3 +1,4 @@
+import {PostReactions} from "./post-reactions";
 import {ResilientImage} from "@/components/ui/resilient-image";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -222,6 +223,7 @@ export function PostCard({
           {post.media_urls && post.media_urls.length > 0 && <MediaGrid media={post.media_urls} videoUrls={post.video_urls} />}
 
           {poll && <PollCard pollId={poll.id} />}
+          {post.status!=="scheduled"&&<PostReactions postId={post.id} counts={post.reactions??{}}/>}
 
           <div className="mt-3 flex max-w-md items-center justify-between text-muted-foreground">
             {showReply && (
