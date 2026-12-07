@@ -11,6 +11,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { useAuth } from "@/hooks/use-auth";
 import { uploadMediaFile } from "@/lib/media";
 import { UnusedUploads } from "@/components/profile/unused-uploads";
+import {AccountSecurityPanel} from "@/components/profile/account-security-panel";
 import { EmailVerificationPanel } from "@/components/profile/email-verification-panel";
 import { AccountDeletionPanel } from "@/components/profile/account-deletion-panel";
 import { updateProfile, getCurrentProfile, type Profile } from "@/lib/profiles.functions";
@@ -254,6 +255,7 @@ function ProfileEditor({initial}:{initial:Profile}) {
         </div>
 
         <EmailVerificationPanel />
+        <AccountSecurityPanel/>
         <UnusedUploads />
         <AccountDeletionPanel />
 

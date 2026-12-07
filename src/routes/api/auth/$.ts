@@ -15,13 +15,16 @@ async function handle(request: Request): Promise<Response> {
   const path = pathname.slice("/api/auth/".length);
   // Prevent a provider-only deletion from orphaning the separate social database and uploaded files.
   if(path==="delete-user"||path==="delete-user/callback")return Response.json({error:"Use Account deletion in profile settings."},{status:409});
-  return handleAuthProxyRequest({
+  const response=await handleAuthProxyRequest({
     request,
     path,
     baseUrl,
     cookieSecret,
     sameSite: "lax",
   });
+  const headers=new Headers(response.headers);
+  headers.set("Cache-Control","private, no-store");
+  return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
 }
 
 export const Route = createFileRoute("/api/auth/$")({
