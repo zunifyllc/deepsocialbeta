@@ -20,6 +20,7 @@ export interface Message {
   read_at?: string | null;
   deleted_at?:string|null;
   history_key?: string;
+  attachment?:{id:string;mime:string}|null;
 }
 
 export type RequestState = 'draft'|'pending'|'accepted'|'declined';

@@ -150,7 +150,9 @@ export async function getConversationFor(userId: string, conversationId: string)
 }
 
 export async function listMessages(userId:string,conversationId:string,beforeId?:string) {
- const rows=await q(`select m.id,m.conversation_id,m.sender_id,m.content,m.created_at,m.deleted_at,
+ const {privateMediaConfigured}=await import("../private-media.server");
+ const attachment=privateMediaConfigured()?`(select jsonb_build_object(\'id\',a.id,\'mime\',a.mime) from public.private_dm_media a where a.message_id=m.id and public.can_access_dm_attachment(a.id,$1::uuid))`:"null";
+ const rows=await q(`select m.id,m.conversation_id,m.sender_id,m.content,m.created_at,m.deleted_at,${attachment} as attachment,
    to_char(m.created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as history_key,
    case when m.sender_id<>$1::uuid or c.request_state='accepted' then m.read_at else null end as read_at,
    ${participant("s")} as sender

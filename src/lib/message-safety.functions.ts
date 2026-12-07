@@ -26,10 +26,11 @@ export const reportMessage=createServerFn({method:"POST"}).middleware([requireAu
  await (await import("./neon/safety.server")).consumeSocialQuota(context.userId,"report");const {one}=await import("./neon/core.server");
  const row=await one<{reported:boolean}>("select public.report_received_dm($1::uuid,$2::uuid,$3,$4) as reported",[data.messageId,context.userId,data.reason,data.details]);if(!row?.reported)throw new Error("Message unavailable or already reported");return {ok:true};
 });
-export type MessageReport={id:string;reason:string;details:string;evidence:string;status:string;created_at:string;sender_username:string|null};
+export type MessageReport={id:string;reason:string;details:string;evidence:string;status:string;created_at:string;sender_username:string|null;attachment_mime?:string|null};
 export const listMessageReports=createServerFn({method:"POST"}).middleware([requireAuth]).validator(i=>z.object({status:z.enum(["pending","reviewed","dismissed"]),page:z.number().int().min(0).max(10000)}).parse(i)).handler(async({data,context})=>{
  const {hasAdminRole}=await import("./neon/features.server");if(!await hasAdminRole(context.userId))throw new Response("Forbidden",{status:403});
- const {q}=await import("./neon/core.server");return q<MessageReport>(`select r.id,r.reason,r.details,r.evidence,r.status,r.created_at,p.username as sender_username from public.message_reports r left join public.profiles p on p.id=r.sender_id where r.status=$1 order by r.created_at desc,r.id desc limit 25 offset $2`,[data.status,data.page*25]);
+ const {q}=await import("./neon/core.server");const {privateMediaConfigured}=await import("./private-media.server");const media=privateMediaConfigured()?"(select a.mime from public.private_dm_media a where a.id=r.reported_media_id and a.report_hold and a.state='ready')":"null";
+ return q<MessageReport>(`select r.id,r.reason,r.details,r.evidence,r.status,r.created_at,p.username as sender_username,${media} as attachment_mime from public.message_reports r left join public.profiles p on p.id=r.sender_id where r.status=$1 order by r.created_at desc,r.id desc limit 25 offset $2`,[data.status,data.page*25]);
 });
 export const reviewMessageReport=createServerFn({method:"POST"}).middleware([requireAuth]).validator(i=>z.object({id:z.string().uuid(),status:z.enum(["reviewed","dismissed"])}).parse(i)).handler(async({data,context})=>{
  const {hasAdminRole}=await import("./neon/features.server");if(!await hasAdminRole(context.userId))throw new Response("Forbidden",{status:403});const {one}=await import("./neon/core.server");

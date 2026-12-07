@@ -9,6 +9,7 @@ import {ResilientImage} from "@/components/ui/resilient-image";
 import {getDeletedMessageIds} from "@/lib/message-safety.functions";
 import { ArrowLeft } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
+import {PrivateAttachmentButton,PrivateMessageAttachment} from "@/components/messages/private-attachment";
 import { MessageComposer } from "@/components/messages/message-composer";
 import { useAuth } from "@/hooks/use-auth";
 import {Button} from "@/components/ui/button";
@@ -198,6 +199,7 @@ function ConversationThread({conversationId}:{conversationId:string}) {
                     }`}
                   >
                     {message.deleted_at?<span className="italic opacity-80">Message deleted</span>:message.content}
+                    {!message.deleted_at&&!conversation.blocked&&message.attachment&&<PrivateMessageAttachment key={message.attachment.id} {...message.attachment}/>}
                   </div>
                   <span className="mt-1 text-xs text-muted-foreground">
                     {format(new Date(message.created_at), "MMM d, h:mm a")}{isMine&&!message.deleted_at&&conversation.request_state==="accepted"&&<span className="ml-2 font-medium">{message.read_at?"Seen":"Sent"}</span>}
@@ -210,7 +212,7 @@ function ConversationThread({conversationId}:{conversationId:string}) {
 
         </div>
 
-        {conversation.blocked?<p className="border-t p-4 text-center text-sm text-muted-foreground">Messaging unavailable.</p>:conversation.request_state==="declined"?<p className="border-t p-4 text-center text-sm text-muted-foreground">This request is closed.</p>:conversation.request_state==="pending"?<div className="space-y-3 border-t p-4 text-center"><p className="text-sm text-muted-foreground">{incoming?"Accept to start chatting, or decline this request.":"Message request sent. You can send more messages after they accept."}</p>{incoming&&<div className="flex justify-center gap-2"><Button variant="outline" disabled={responding} onClick={()=>void decide(false)}>Decline</Button><Button disabled={responding} onClick={()=>void decide(true)}>Accept request</Button></div>}</div>:<>{conversation.request_state==="draft"&&!conversation.mutual&&<p className="border-t px-4 py-2 text-sm text-muted-foreground">Your first message will be sent as a request. Wait for acceptance before sending more.</p>}{conversation.can_send?<MessageComposer onSend={handleSend} disabled={!user}/>:<p className="border-t p-4 text-center text-sm text-muted-foreground">This account is not accepting messages from you.</p>}</>}
+        {conversation.blocked?<p className="border-t p-4 text-center text-sm text-muted-foreground">Messaging unavailable.</p>:conversation.request_state==="declined"?<p className="border-t p-4 text-center text-sm text-muted-foreground">This request is closed.</p>:conversation.request_state==="pending"?<div className="space-y-3 border-t p-4 text-center"><p className="text-sm text-muted-foreground">{incoming?"Accept to start chatting, or decline this request.":"Message request sent. You can send more messages after they accept."}</p>{incoming&&<div className="flex justify-center gap-2"><Button variant="outline" disabled={responding} onClick={()=>void decide(false)}>Decline</Button><Button disabled={responding} onClick={()=>void decide(true)}>Accept request</Button></div>}</div>:<>{conversation.request_state==="draft"&&!conversation.mutual&&<p className="border-t px-4 py-2 text-sm text-muted-foreground">Your first message will be sent as a request. Wait for acceptance before sending more.</p>}{conversation.can_send?<>{conversation.request_state==="accepted"&&<PrivateAttachmentButton key={conversationId} conversationId={conversationId} onSent={()=>{atBottom.current=true;void queryClient.invalidateQueries({queryKey:["messages",user?.id,conversationId]});void queryClient.invalidateQueries({queryKey:["conversations"]});}}/>}<MessageComposer onSend={handleSend} disabled={!user}/></>:<p className="border-t p-4 text-center text-sm text-muted-foreground">This account is not accepting messages from you.</p>}</>}
       </div>
     </AppShell>
   );
