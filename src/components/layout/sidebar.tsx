@@ -1,3 +1,4 @@
+import {ResilientImage} from "@/components/ui/resilient-image";
 import {Link,useLocation} from "@tanstack/react-router";
 import {Home,Search,Bell,Mail,User,Feather,Waves,Users,Ellipsis} from "lucide-react";
 import {Button} from "@/components/ui/button";
@@ -34,7 +35,7 @@ export function Sidebar(){
  <Button asChild size="icon" className="mx-auto mt-2 flex h-10 w-10 rounded-md lg:hidden"><Link to="/home" hash="compose" aria-label="Compose post"><Feather className="h-5 w-5"/></Link></Button>
  </nav>
  {profile&&<Link to="/$username" params={{username:profile.username}} className="flex shrink-0 items-center justify-center gap-2 rounded-lg p-2 transition-colors hover:bg-accent lg:justify-start" aria-label="Your profile">
- <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">{profile.avatar_url?<img src={profile.avatar_url} alt="" className="h-full w-full object-cover"/>:<span className="text-xs font-bold text-muted-foreground">{(profile.display_name??profile.username).charAt(0).toUpperCase()}</span>}</div>
+ <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md bg-muted">{profile.avatar_url?<ResilientImage src={profile.avatar_url} alt="" className="h-full w-full object-cover"/>:<span className="text-xs font-bold text-muted-foreground">{(profile.display_name??profile.username).charAt(0).toUpperCase()}</span>}</div>
  <div className="hidden min-w-0 flex-col text-left lg:flex"><span className="truncate text-sm font-bold">{profile.display_name??profile.username}</span><span className="truncate text-xs text-muted-foreground">@{profile.username}</span></div>
  </Link>}
  </div>;

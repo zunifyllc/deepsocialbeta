@@ -1,3 +1,4 @@
+import {ResilientImage} from "@/components/ui/resilient-image";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowLeft, Calendar, MapPin, Link as LinkIcon, Users } from "lucide-react";
@@ -49,9 +50,7 @@ export function ProfileHeader({
   const isOwner = user?.id === profile.id;
   const [followList,setFollowList]=useState<FollowListKind|null>(null);
   useEffect(()=>setFollowList(null),[profile.id]);
-  const [imageError, setImageError] = useState({ banner: false, avatar: false });
 
-  useEffect(()=>setImageError({banner:false,avatar:false}),[profile.id,profile.avatar_url,profile.banner_url]);
 
   const { data: privacyState } = useRelationshipState(profile.id);
   const blocked = !!profile.blockState || !!privacyState?.isBlocked || !!privacyState?.blockedByThem;
@@ -75,12 +74,11 @@ export function ProfileHeader({
       </div>
 
       <div className="relative h-32 overflow-hidden bg-gradient-to-br from-primary/15 via-accent to-muted sm:h-48">
-        {profile.banner_url && !imageError.banner && (
-          <img
+        {profile.banner_url && (
+          <ResilientImage
             src={profile.banner_url}
             alt=""
             className="h-full w-full object-cover"
-            onError={() => setImageError((prev) => ({ ...prev, banner: true }))}
           />
         )}
       </div>
@@ -88,12 +86,11 @@ export function ProfileHeader({
       <div className="flow-root px-4 pb-5 sm:px-6">
         <div className="grid grid-cols-[auto_minmax(0,1fr)] items-end gap-3">
         <div data-testid="profile-avatar" className="relative -mt-10 h-24 w-24 shrink-0 overflow-hidden rounded-xl border-4 border-background bg-muted shadow-sm sm:-mt-14 sm:h-32 sm:w-32">
-          {profile.avatar_url && !imageError.avatar ? (
-            <img
+          {profile.avatar_url ? (
+            <ResilientImage
               src={profile.avatar_url}
               alt={profile.display_name ?? profile.username}
               className="h-full w-full object-cover"
-              onError={() => setImageError((prev) => ({ ...prev, avatar: true }))}
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-3xl font-bold text-muted-foreground">

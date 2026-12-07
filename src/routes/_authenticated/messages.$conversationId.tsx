@@ -3,6 +3,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { format } from "date-fns";
+import {formatDistanceToNowStrict} from "date-fns";
+import {MessageActions} from "@/components/messages/message-actions";
+import {ResilientImage} from "@/components/ui/resilient-image";
+import {getDeletedMessageIds} from "@/lib/message-safety.functions";
 import { ArrowLeft } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { MessageComposer } from "@/components/messages/message-composer";
@@ -67,6 +71,9 @@ function ConversationThread({conversationId}:{conversationId:string}) {
   const [responding,setResponding]=useState(false);
   const scrollRef=useRef<HTMLDivElement>(null);
   const [archive,setArchive]=useState<Message[]>([]);
+  const [deleted,setDeleted]=useState<Set<string>>(()=>new Set());
+  const loadedIds=useRef<string[]>([]);
+  const checkDeleted=useServerFn(getDeletedMessageIds);
   const [loadingOlder,setLoadingOlder]=useState(false);
   const [historyEnd,setHistoryEnd]=useState(false);
   const loadingRef=useRef(false);
@@ -78,8 +85,11 @@ function ConversationThread({conversationId}:{conversationId:string}) {
 
   const { data: conversation } = useSuspenseQuery(conversationQueryOptions(conversationId,user?.id));
   const { data: latest } = useSuspenseQuery(messagesQueryOptions(conversationId,user?.id));
-  const messages=useMemo(()=>{const map=new Map(archive.map(m=>[m.id,m]));for(const m of latest)map.set(m.id,m);return [...map.values()].sort((a,b)=>(a.history_key??a.created_at).localeCompare(b.history_key??b.created_at)||a.id.localeCompare(b.id));},[archive,latest]);
+  const messages=useMemo(()=>{const map=new Map(archive.map(m=>[m.id,m]));for(const m of latest)map.set(m.id,m);return [...map.values()].map(m=>deleted.has(m.id)?{...m,content:"Message deleted",deleted_at:m.deleted_at??"deleted"}:m).sort((a,b)=>(a.history_key??a.created_at).localeCompare(b.history_key??b.created_at)||a.id.localeCompare(b.id));},[archive,latest,deleted]);
   useEffect(()=>{setArchive(prev=>{const map=new Map(prev.map(m=>[m.id,m]));for(const m of latest)map.set(m.id,m);return [...map.values()];});},[latest]);
+  useEffect(()=>{loadedIds.current=messages.filter(m=>!m.deleted_at).map(m=>m.id);},[messages]);
+  useEffect(()=>{if(!user?.id)return;let alive=true,busy=false;const sync=async()=>{if(busy||document.visibilityState!=="visible")return;busy=true;try{const ids=loadedIds.current;const found:string[]=[];for(let i=0;i<ids.length&&alive;i+=100){found.push(...await checkDeleted({data:{conversationId,ids:ids.slice(i,i+100)}}));}if(alive&&found.length)setDeleted(prev=>new Set([...prev,...found]));}catch{}finally{busy=false;}};const timer=window.setInterval(()=>void sync(),10000);window.addEventListener("focus",sync);return()=>{alive=false;window.clearInterval(timer);window.removeEventListener("focus",sync);};},[user?.id,conversationId,checkDeleted]);
+  const onDeleted=(id:string)=>{setDeleted(prev=>new Set([...prev,id]));void queryClient.invalidateQueries({queryKey:["messages",user?.id,conversationId]});void queryClient.invalidateQueries({queryKey:["conversations"]});void queryClient.invalidateQueries({queryKey:["navigation-unread"]});};
   const loadOlder=async()=>{const first=messages[0];if(!first||loadingRef.current||historyEnd)return;loadingRef.current=true;setLoadingOlder(true);try{const rows=await older({data:{conversationId,beforeId:first.id}});const el=scrollRef.current;if(el)preserveScroll.current={height:el.scrollHeight,top:el.scrollTop};setArchive(prev=>[...rows,...prev]);if(rows.length<50)setHistoryEnd(true);}catch{toast.error("Could not load older messages.");}finally{loadingRef.current=false;setLoadingOlder(false);}};
 
   useEffect(()=>{
@@ -120,6 +130,7 @@ function ConversationThread({conversationId}:{conversationId:string}) {
   },[messages,user,conversationId,conversation.blocked,conversation.request_state,mark,queryClient]);
 
   const handleSend = async (content: string) => {
+    if(!conversation.can_send)throw new Error("Messaging unavailable");
     const message = await send({ data: { conversationId, content } });
     atBottom.current=true;
     queryClient.setQueryData<Message[]>(["messages",user?.id, conversationId], (prev) => {
@@ -144,7 +155,7 @@ function ConversationThread({conversationId}:{conversationId:string}) {
           </Link>
           <div className="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-muted">
             {other?.avatar_url ? (
-              <img src={other.avatar_url} alt={other.display_name ?? other.username} className="h-full w-full object-cover" />
+              <ResilientImage src={other.avatar_url} alt={other.display_name ?? other.username}/>
             ) : (
               <div className="flex h-full w-full items-center justify-center text-sm font-bold text-muted-foreground">
                 {(other?.display_name ?? other?.username ?? "?").charAt(0).toUpperCase()}
@@ -160,6 +171,7 @@ function ConversationThread({conversationId}:{conversationId:string}) {
                 @{other.username}
               </Link>
             )}
+            {!conversation.blocked&&conversation.last_active_at&&<p className="text-xs text-muted-foreground">{Date.now()-new Date(conversation.last_active_at).getTime()<180000?"Online recently":`Last active ${formatDistanceToNowStrict(new Date(conversation.last_active_at),{addSuffix:true})}`}</p>}
           </div>
         </div>
 
@@ -177,7 +189,7 @@ function ConversationThread({conversationId}:{conversationId:string}) {
                 <div
                   key={message.id}
                   data-testid="message-bubble"
-                  data-unread-message={!isMine&&!message.read_at?message.id:undefined}
+                  data-unread-message={!isMine&&!message.read_at&&!message.deleted_at?message.id:undefined}
                   className={`flex flex-col ${isMine ? "items-end" : "items-start"}`}
                 >
                   <div
@@ -185,11 +197,12 @@ function ConversationThread({conversationId}:{conversationId:string}) {
                       isMine ? "bg-primary text-primary-foreground" : "bg-muted text-foreground"
                     }`}
                   >
-                    {message.content}
+                    {message.deleted_at?<span className="italic opacity-80">Message deleted</span>:message.content}
                   </div>
                   <span className="mt-1 text-xs text-muted-foreground">
-                    {format(new Date(message.created_at), "MMM d, h:mm a")}{isMine&&conversation.request_state==="accepted"&&<span className="ml-2 font-medium">{message.read_at?"Seen":"Sent"}</span>}
+                    {format(new Date(message.created_at), "MMM d, h:mm a")}{isMine&&!message.deleted_at&&conversation.request_state==="accepted"&&<span className="ml-2 font-medium">{message.read_at?"Seen":"Sent"}</span>}
                   </span>
+                  {!message.deleted_at&&!!user&&<MessageActions messageId={message.id} own={isMine} onDeleted={()=>onDeleted(message.id)}/>}
                 </div>
               );
             })}
@@ -197,7 +210,7 @@ function ConversationThread({conversationId}:{conversationId:string}) {
 
         </div>
 
-        {conversation.blocked?<p className="border-t p-4 text-center text-sm text-muted-foreground">Messaging unavailable.</p>:conversation.request_state==="declined"?<p className="border-t p-4 text-center text-sm text-muted-foreground">This request is closed.</p>:conversation.request_state==="pending"?<div className="space-y-3 border-t p-4 text-center"><p className="text-sm text-muted-foreground">{incoming?"Accept to start chatting, or decline this request.":"Message request sent. You can send more messages after they accept."}</p>{incoming&&<div className="flex justify-center gap-2"><Button variant="outline" disabled={responding} onClick={()=>void decide(false)}>Decline</Button><Button disabled={responding} onClick={()=>void decide(true)}>Accept request</Button></div>}</div>:<>{conversation.request_state==="draft"&&!conversation.mutual&&<p className="border-t px-4 py-2 text-sm text-muted-foreground">Your first message will be sent as a request. Wait for acceptance before sending more.</p>}<MessageComposer onSend={handleSend} disabled={!user}/></>}
+        {conversation.blocked?<p className="border-t p-4 text-center text-sm text-muted-foreground">Messaging unavailable.</p>:conversation.request_state==="declined"?<p className="border-t p-4 text-center text-sm text-muted-foreground">This request is closed.</p>:conversation.request_state==="pending"?<div className="space-y-3 border-t p-4 text-center"><p className="text-sm text-muted-foreground">{incoming?"Accept to start chatting, or decline this request.":"Message request sent. You can send more messages after they accept."}</p>{incoming&&<div className="flex justify-center gap-2"><Button variant="outline" disabled={responding} onClick={()=>void decide(false)}>Decline</Button><Button disabled={responding} onClick={()=>void decide(true)}>Accept request</Button></div>}</div>:<>{conversation.request_state==="draft"&&!conversation.mutual&&<p className="border-t px-4 py-2 text-sm text-muted-foreground">Your first message will be sent as a request. Wait for acceptance before sending more.</p>}{conversation.can_send?<MessageComposer onSend={handleSend} disabled={!user}/>:<p className="border-t p-4 text-center text-sm text-muted-foreground">This account is not accepting messages from you.</p>}</>}
       </div>
     </AppShell>
   );
