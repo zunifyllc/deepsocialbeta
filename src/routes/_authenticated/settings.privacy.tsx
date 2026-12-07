@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
+import {FollowApprovalSettings} from "@/components/profile/follow-approval-settings";
 import {MessagePrivacySettings} from "@/components/messages/message-privacy-settings";
 import {FollowListPrivacySettings} from "@/components/profile/follow-list-privacy-settings";
 import {
@@ -73,6 +74,7 @@ function PrivacySettingsPage() {
         <p className="text-sm text-muted-foreground">Follow list visibility, muted and blocked accounts</p>
       </div>
 
+      <FollowApprovalSettings/>
       <FollowListPrivacySettings/>
       <MessagePrivacySettings/>
       <section className="border-b border-border p-4">

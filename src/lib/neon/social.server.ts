@@ -16,14 +16,16 @@ export async function isLiked(userId: string, postId: string): Promise<boolean> 
 export async function getFollowState(
   userId: string,
   targetId: string,
-): Promise<{ following: boolean; followedBy: boolean }> {
-  const row = await one<{ following: boolean; followed_by: boolean }>(
+): Promise<{ following: boolean; followedBy: boolean; requested:boolean; requiresApproval:boolean }> {
+  const row = await one<{ following: boolean; followed_by: boolean; requested:boolean; requires_approval:boolean }>(
     `select
        exists (select 1 from follows where follower_id = $1::uuid and following_id = $2::uuid) as following,
-       exists (select 1 from follows where follower_id = $2::uuid and following_id = $1::uuid) as followed_by`,
+       exists (select 1 from follows where follower_id = $2::uuid and following_id = $1::uuid) as followed_by,
+       exists(select 1 from public.follow_requests where requester_id=$1::uuid and target_id=$2::uuid and status=\'pending\') as requested,
+       exists(select 1 from public.follow_approval_settings where user_id=$2::uuid and require_approval) as requires_approval`,
     [userId, targetId],
   );
-  return { following: !!row?.following, followedBy: !!row?.followed_by };
+  return { following: !!row?.following, followedBy: !!row?.followed_by,requested:!!row?.requested,requiresApproval:!!row?.requires_approval };
 }
 
 export async function getFollowCounts(

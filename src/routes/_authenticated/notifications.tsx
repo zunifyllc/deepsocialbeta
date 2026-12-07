@@ -1,3 +1,4 @@
+import {Link as RequestLink} from "@tanstack/react-router";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
@@ -117,6 +118,7 @@ function NotificationsPage() {
       <div className="sticky top-0 z-10 border-b border-border bg-background/80 backdrop-blur-md">
         <div className="flex items-center justify-between px-4 py-3">
           <h1 className="text-xl font-bold">Notifications</h1>
+        <RequestLink to="/settings/privacy" hash="follow-requests" className="text-sm font-medium text-primary hover:underline">Follow requests</RequestLink>
           <div className="flex items-center gap-2">
             <Button variant="ghost" size="sm" onClick={handleMarkAll} className="rounded-full text-sm font-bold">
               Mark all as read

@@ -1,0 +1,21 @@
+import {useState} from "react";
+import {Link} from "@tanstack/react-router";
+import {useQuery,useMutation,useQueryClient} from "@tanstack/react-query";
+import {useAuth} from "@/hooks/use-auth";
+import {Button} from "@/components/ui/button";
+import {Switch} from "@/components/ui/switch";
+import {ResilientImage} from "@/components/ui/resilient-image";
+import {getFollowApproval,saveFollowApproval,listFollowRequests,respondFollowRequest} from "@/lib/follow-approval.functions";
+import {toast} from "sonner";
+export function FollowApprovalSettings(){
+ const {user}=useAuth(),client=useQueryClient(),key=["follow-approval",user?.id];
+ const value=useQuery({queryKey:key,queryFn:()=>getFollowApproval(),enabled:!!user});
+ const save=useMutation({mutationFn:(enabled:boolean)=>saveFollowApproval({data:{enabled}}),onSuccess:enabled=>{client.setQueryData(key,enabled);void client.invalidateQueries({queryKey:["follow-status"]});toast.success("Follow approval saved");},onError:()=>toast.error("Could not save follow approval")});
+ return <section id="follow-requests" className="space-y-4 border-b border-border p-4 scroll-mt-20"><h2 className="text-lg font-bold">Follow approval</h2><div className="flex items-center justify-between gap-3"><label htmlFor="approve-followers" className="min-w-0"><span className="block font-medium">Approve new followers</span><span className="block text-sm text-muted-foreground">New followers must request approval. Existing followers stay connected. This setting does not make your profile or posts private.</span></label><Switch id="approve-followers" checked={value.data===true} disabled={value.isLoading||value.isError||save.isPending} onCheckedChange={enabled=>save.mutate(enabled)}/></div>{value.isError&&<Button variant="outline" onClick={()=>void value.refetch()}>Retry settings</Button>}<IncomingFollowRequests/></section>;
+}
+export function IncomingFollowRequests(){
+ const {user}=useAuth(),client=useQueryClient(),[page,setPage]=useState(0);
+ const rows=useQuery({queryKey:["follow-requests",user?.id,page],queryFn:()=>listFollowRequests({data:{page}}),enabled:!!user,refetchInterval:30000});
+ const respond=useMutation({mutationFn:(data:{requesterId:string;accept:boolean})=>respondFollowRequest({data}),onSuccess:()=>{void client.invalidateQueries({queryKey:["follow-requests"]});void client.invalidateQueries({queryKey:["follow-counts"]});void client.invalidateQueries({queryKey:["follow-status"]});void client.invalidateQueries({queryKey:["follow-list"]});toast.success("Follow request updated");},onError:()=>toast.error("Could not update request")});
+ return <div className="space-y-3"><h3 className="font-semibold">Incoming follow requests</h3>{rows.isPending?<p className="text-sm text-muted-foreground">Loading requests…</p>:rows.isError?<Button variant="outline" onClick={()=>void rows.refetch()}>Retry requests</Button>:!rows.data?.items.length?<p className="text-sm text-muted-foreground">No pending requests.</p>:rows.data.items.map(p=><div key={p.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-border p-3"><Link to="/$username" params={{username:p.username}} className="flex min-w-0 flex-1 items-center gap-2"><div className="h-10 w-10 shrink-0 overflow-hidden rounded-md bg-muted"><ResilientImage src={p.avatar_url} alt={p.display_name||p.username}/></div><div className="min-w-0"><p className="truncate font-medium">{p.display_name||p.username}</p><p className="truncate text-xs text-muted-foreground">@{p.username}</p></div></Link><Button size="sm" disabled={respond.isPending} onClick={()=>respond.mutate({requesterId:p.id,accept:true})}>Accept</Button><Button variant="outline" size="sm" disabled={respond.isPending} onClick={()=>respond.mutate({requesterId:p.id,accept:false})}>Decline</Button></div>)}{(page>0||rows.data?.more)&&<div className="flex justify-between"><Button variant="outline" disabled={!page||rows.isFetching} onClick={()=>setPage(p=>p-1)}>Previous</Button><Button variant="outline" disabled={!rows.data?.more||rows.isFetching} onClick={()=>setPage(p=>p+1)}>Next</Button></div>}</div>;
+}
