@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { feedAdSizesAfter, type FeedAdSize } from "@/lib/feed-ad-plan";
+import {usePlatformSettings} from "@/hooks/use-platform-settings";
+import { type FeedAdSize } from "@/lib/feed-ad-plan";
 import { SITE_URL } from "@/lib/site";
 import { useAdConsent } from "@/lib/ad-consent";
 
@@ -39,5 +40,10 @@ function OnClickABanner({size,position}:{size:FeedAdSize;position:number}) {
 }
 
 export function FeedAdsAfter({position}:{position:number}){
- return <>{feedAdSizesAfter(position).map(size=><OnClickABanner key={size} size={size} position={position}/>)}</>;
+ const settings=usePlatformSettings();
+ if(!settings.ads_enabled||!Number.isSafeInteger(position)||position<1)return null;
+ const sizes:FeedAdSize[]=[];
+ if(settings.small_enabled&&position%settings.small_interval===0)sizes.push("small");
+ if(settings.rectangle_enabled&&position%settings.rectangle_interval===0)sizes.push("rectangle");
+ return <>{sizes.map(size=><OnClickABanner key={size} size={size} position={position}/>)}</>;
 }

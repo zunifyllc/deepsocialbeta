@@ -1,3 +1,4 @@
+import {usePlatformSettings} from "@/hooks/use-platform-settings";
 import {useMessagePresence} from "@/hooks/use-message-presence";
 import { type ReactNode } from "react";
 import { LegalLinks } from "@/components/layout/legal-links";
@@ -12,6 +13,7 @@ interface AppShellProps {
 
 export function AppShell({ children, hideRightSidebar = false }: AppShellProps) {
   useMessagePresence();
+  const settings=usePlatformSettings();
   return (
     <div className="min-h-screen bg-muted/40 text-foreground">
       <div className="mx-auto flex min-h-screen w-full max-w-[1440px]">
@@ -23,6 +25,7 @@ export function AppShell({ children, hideRightSidebar = false }: AppShellProps) 
         </header>
 
         <main id="main-content" className="min-w-0 flex-1 border-x border-border bg-background pb-16 md:pb-0">
+          {settings.announcement&&<div role="status" className="border-b border-border bg-accent px-4 py-3 text-sm break-words">{settings.announcement}</div>}
           {children}
           <LegalLinks />
         </main>
