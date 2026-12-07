@@ -1,0 +1,29 @@
+name: Final release read-only browser verification
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - qa/final-release-20261207
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install isolated Playwright
+        run: |
+          mkdir -p "$RUNNER_TEMP/deepsocial-final"
+          cp scripts/final-release-smoke.mjs "$RUNNER_TEMP/deepsocial-final/"
+          cd "$RUNNER_TEMP/deepsocial-final"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Read-only production browser checks
+        run: node "$RUNNER_TEMP/deepsocial-final/final-release-smoke.mjs"
