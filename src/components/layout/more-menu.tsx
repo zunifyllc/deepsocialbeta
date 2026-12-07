@@ -37,6 +37,7 @@ export function MoreMenu({children,mobile=false}:{children:ReactNode;mobile?:boo
  {secondary.slice(0,3).map(item=><DropdownMenuItem key={item.to} asChild className={location.pathname===item.to||location.pathname.startsWith(item.to+"/")?"bg-accent font-semibold":""}><Link to={item.to}><item.icon/>{item.label}</Link></DropdownMenuItem>)}
  <DropdownMenuSeparator/><DropdownMenuLabel className="text-xs text-muted-foreground">Settings & support</DropdownMenuLabel>
  {secondary.slice(3).map(item=><DropdownMenuItem key={item.to} asChild className={location.pathname===item.to?"bg-accent font-semibold":""}><Link to={item.to}><item.icon/>{item.label}</Link></DropdownMenuItem>)}
+ <DropdownMenuItem asChild><Link to="/settings/profile" hash="account-security"><ShieldCheck/>Account security</Link></DropdownMenuItem>
  {admin?.isAdmin&&<DropdownMenuItem asChild><Link to="/admin"><ShieldCheck/>Admin dashboard</Link></DropdownMenuItem>}
  <DropdownMenuSeparator/><DropdownMenuItem className="text-destructive" onSelect={()=>void signOut()}><LogOut/>Sign out</DropdownMenuItem>
  </DropdownMenuContent></DropdownMenu>;
