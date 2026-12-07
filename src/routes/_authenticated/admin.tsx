@@ -6,6 +6,7 @@ import { ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/layout/app-shell";
 import { AccountDeletionQueue } from "@/components/admin/account-deletion-queue";
+import {ProfileReportsPanel} from "@/components/admin/profile-reports-panel";
 import {MessageReportsPanel} from "@/components/admin/message-reports-panel";
 import { ModerationPanel } from "@/components/admin/moderation-panel";
 import { ModerationAudit, SuspensionControl } from "@/components/admin/safety-panel";
@@ -111,6 +112,7 @@ function AdminPage() {
           </section>
           <ModerationPanel />
           <MessageReportsPanel/>
+          <ProfileReportsPanel/>
           <ModerationAudit />
           <AccountDeletionQueue />
           <div className="border-b border-border p-4">

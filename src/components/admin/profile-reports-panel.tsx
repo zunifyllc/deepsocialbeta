@@ -1,0 +1,13 @@
+import {useState} from "react";
+import {Link} from "@tanstack/react-router";
+import {useQuery,useMutation,useQueryClient} from "@tanstack/react-query";
+import {useAuth} from "@/hooks/use-auth";
+import {Button} from "@/components/ui/button";
+import {listProfileReports,reviewProfileReport} from "@/lib/profile-report.functions";
+import {toast} from "sonner";
+export function ProfileReportsPanel(){
+ const {user}=useAuth(),[status,setStatus]=useState<"pending"|"reviewed"|"dismissed">("pending"),[page,setPage]=useState(0),client=useQueryClient();
+ const rows=useQuery({queryKey:["admin-profile-reports",user?.id,status,page],queryFn:()=>listProfileReports({data:{status,page}}),enabled:!!user});
+ const update=useMutation({mutationFn:(data:{id:string;status:"reviewed"|"dismissed"})=>reviewProfileReport({data}),onSuccess:()=>{void client.invalidateQueries({queryKey:["admin-profile-reports"]});void client.invalidateQueries({queryKey:["moderation-audit"]});toast.success("Report updated");},onError:()=>toast.error("Could not update report")});
+ return <section className="space-y-3 border-b border-border p-4"><h2 className="text-lg font-bold">Profile reports</h2><div className="flex flex-wrap gap-2">{(["pending","reviewed","dismissed"] as const).map(t=><Button key={t} variant={status===t?"default":"outline"} onClick={()=>{setStatus(t);setPage(0);}}>{t}</Button>)}</div>{rows.isLoading?<p>Loading…</p>:rows.isError?<p role="alert">Could not load profile reports.</p>:!rows.data?.length?<p>No reports.</p>:rows.data.map(r=><article key={r.id} className="space-y-2 rounded-lg border border-border p-3"><p className="font-semibold">{r.reason.replaceAll("_"," ")} · {r.username?<Link className="text-primary underline" to="/$username" params={{username:r.username}}>@{r.username}</Link>:"Account unavailable"}</p><p className="text-xs text-muted-foreground">{new Date(r.created_at).toLocaleString()}</p><p className="text-sm text-muted-foreground break-words">{r.details||"No additional details"}</p>{r.status==="pending"&&<div className="flex gap-2"><Button disabled={update.isPending} onClick={()=>update.mutate({id:r.id,status:"reviewed"})}>Mark reviewed</Button><Button variant="outline" disabled={update.isPending} onClick={()=>update.mutate({id:r.id,status:"dismissed"})}>Dismiss</Button></div>}</article>)}<div className="flex justify-between"><Button variant="outline" disabled={!page||rows.isLoading} onClick={()=>setPage(p=>p-1)}>Previous</Button><span>Page {page+1}</span><Button variant="outline" disabled={rows.isLoading||rows.isError||(rows.data?.length??0)<25} onClick={()=>setPage(p=>p+1)}>Next</Button></div></section>;
+}

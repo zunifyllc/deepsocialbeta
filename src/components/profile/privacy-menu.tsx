@@ -1,3 +1,4 @@
+import {ReportProfileDialog} from "./report-profile-dialog";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -127,6 +128,7 @@ export function BlockConfirmDialog({ userId, username, open, onOpenChange }: Blo
 /** Standalone overflow menu used on profiles. */
 export function PrivacyMenu({ userId, username }: { userId: string; username: string }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [reportOpen,setReportOpen]=useState(false);
 
   return (
     <>
@@ -143,8 +145,10 @@ export function PrivacyMenu({ userId, username }: { userId: string; username: st
             username={username}
             onBlockRequest={() => setConfirmOpen(true)}
           />
+          <DropdownMenuItem onSelect={()=>setReportOpen(true)} className="text-destructive">Report profile</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <ReportProfileDialog userId={userId} username={username} open={reportOpen} onOpenChange={setReportOpen}/>
       <BlockConfirmDialog
         userId={userId}
         username={username}
