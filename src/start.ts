@@ -2,6 +2,15 @@ import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/r
 
 import { renderErrorPage } from "./lib/error-page";
 
+// SSR and server-function responses may contain viewer-specific content.
+const privacyCacheMiddleware = createMiddleware().server(async ({ next }) => {
+  const {setResponseHeader}=await import("@tanstack/react-start/server");
+  setResponseHeader("Cache-Control","private, no-store, max-age=0");
+  setResponseHeader("CDN-Cache-Control","no-store");
+  setResponseHeader("Vercel-CDN-Cache-Control","no-store");
+  return next();
+});
+
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
     return await next();
@@ -25,5 +34,5 @@ const csrfMiddleware = createCsrfMiddleware({
 });
 
 export const startInstance = createStart(() => ({
-  requestMiddleware: [errorMiddleware, csrfMiddleware],
+  requestMiddleware: [privacyCacheMiddleware, errorMiddleware, csrfMiddleware],
 }));

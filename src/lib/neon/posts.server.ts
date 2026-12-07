@@ -17,7 +17,7 @@ export const POST_COLUMNS = `
   p.is_edited,
   p.status,
   p.scheduled_at,
-  case when a.id is null then null else to_jsonb(a) end as author,
+  case when a.id is null then null else jsonb_build_object('id',a.id,'username',a.username,'display_name',a.display_name,'avatar_url',a.avatar_url,'is_verified',a.is_verified) end as author,
   (select jsonb_build_object('id', pl.id) from polls pl where pl.post_id = p.id limit 1) as poll
 `;
 
@@ -116,7 +116,7 @@ export interface RepostFeedOptions extends FeedOptions {
 export async function listRepostFeedItems(opts: RepostFeedOptions): Promise<Row[]> {
   const rows = await q<Row>(
     `select r.id as repost_id, r.created_at as reposted_at, r.quote_content,
-            to_jsonb(u) as reposted_by, ${POST_COLUMNS}
+            jsonb_build_object('id',u.id,'username',u.username,'display_name',u.display_name,'avatar_url',u.avatar_url,'is_verified',u.is_verified) as reposted_by, ${POST_COLUMNS}
      from reposts r
      join posts p on p.id = r.post_id
      join profiles u on u.id = r.user_id

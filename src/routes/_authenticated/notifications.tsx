@@ -6,6 +6,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Heart, MessageCircle, UserPlus, Repeat2, BarChart2, Settings, AtSign } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import {useAuth} from "@/hooks/use-auth";
+import {ResilientImage} from "@/components/ui/resilient-image";
 import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
 import { FollowButton } from "@/components/profile/follow-button";
@@ -57,7 +58,7 @@ function ActorAvatars({ group }: { group: GroupedNotification }) {
       {group.actors.slice(0, 5).map((actor) => (
         <div key={actor.id} className="h-8 w-8 overflow-hidden rounded-full bg-muted">
           {actor.avatar_url ? (
-            <img src={actor.avatar_url} alt={actor.display_name ?? actor.username} className="h-full w-full object-cover" />
+            <ResilientImage src={actor.avatar_url} alt={actor.display_name ?? actor.username}/>
           ) : (
             <div className="flex h-full w-full items-center justify-center text-xs font-bold text-muted-foreground">
               {(actor.display_name ?? actor.username).charAt(0).toUpperCase()}
