@@ -4,6 +4,7 @@ import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Heart, MessageCircle, UserPlus, Repeat2, BarChart2, Settings, AtSign } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
+import {useAuth} from "@/hooks/use-auth";
 import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
 import { FollowButton } from "@/components/profile/follow-button";
@@ -68,6 +69,7 @@ function ActorAvatars({ group }: { group: GroupedNotification }) {
 }
 
 function NotificationsPage() {
+  const {user}=useAuth();
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState<Filter>("all");
   const markRead = useServerFn(markNotificationRead);
@@ -75,7 +77,7 @@ function NotificationsPage() {
   const sentinelRef = useRef<HTMLDivElement | null>(null);
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, isLoading, isError, refetch } = useInfiniteQuery({
-    queryKey: ["notifications", "grouped", filter],
+    queryKey: ["notifications", "grouped", user?.id, filter],
     initialPageParam: 0,
     queryFn: ({ pageParam }) => getGroupedNotifications({ data: { page: pageParam as number, typeFilter: filter } }),
     getNextPageParam: (lastPage, allPages) => (lastPage.hasMore ? allPages.length : undefined),
@@ -98,7 +100,8 @@ function NotificationsPage() {
     async (group: GroupedNotification) => {
       if (group.unread) {
         await markRead({ data: { notificationIds: group.ids } });
-        queryClient.invalidateQueries({ queryKey: ["notifications"] });
+        void queryClient.invalidateQueries({ queryKey: ["notifications"] });
+        void queryClient.invalidateQueries({queryKey:["navigation-unread"]});
       }
     },
     [markRead, queryClient],

@@ -17,10 +17,13 @@ export interface Message {
   content: string;
   created_at: string;
   sender?: MessageParticipant | null;
+  read_at?: string | null;
+  history_key?: string;
 }
 
 export type RequestState = 'draft'|'pending'|'accepted'|'declined';
 export interface ConversationSummary {
+  unread_count:number;
   request_state: RequestState;
   requested_by: string|null;
   id: string;
@@ -91,10 +94,10 @@ export const getConversation = createServerFn({ method: "GET" })
 
 export const getMessages = createServerFn({ method: "GET" })
   .middleware([requireAuth])
-  .validator((input) => z.object({ conversationId: z.string().uuid() }).parse(input))
+  .validator((input) => z.object({ conversationId: z.string().uuid(), beforeId:z.string().uuid().optional() }).parse(input))
   .handler(async ({ data, context }) => {
     const { listMessages } = await import("./neon/features.server");
-    return (await listMessages(context.userId, data.conversationId)) as unknown as Message[];
+    return (await listMessages(context.userId, data.conversationId,data.beforeId)) as unknown as Message[];
   });
 
 export const respondMessageRequest=createServerFn({method:"POST"}).middleware([requireAuth])
@@ -115,4 +118,11 @@ export const searchMessagePeople=createServerFn({method:"POST"}).middleware([req
  and not exists(select 1 from public.muted_users m where m.muted_by=$1::uuid and m.muted_user_id=p.id)
  and (($2<>'' and (strpos(lower(p.username),lower($2))>0 or strpos(lower(coalesce(p.display_name,'')),lower($2))>0)) or ($2='' and exists(select 1 from public.follows f where f.follower_id=$1::uuid and f.following_id=p.id)))
  order by (lower(p.username)=lower($2)) desc,mutual desc,p.username,p.id limit 30`,[context.userId,term]);
+ });
+
+export const markMessagesRead=createServerFn({method:"POST"}).middleware([requireAuth])
+ .validator(input=>z.object({conversationId:z.string().uuid(),messageIds:z.array(z.string().uuid()).min(1).max(100)}).parse(input))
+ .handler(async({data,context})=>{
+ const {one}=await import("./neon/core.server");
+ return await one<{changed:number}>("select public.mark_message_batch_read($1::uuid,$2::uuid,$3::uuid[]) as changed",[data.conversationId,context.userId,data.messageIds])??{changed:0};
  });
