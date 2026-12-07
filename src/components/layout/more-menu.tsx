@@ -15,6 +15,7 @@ const secondary=[
  {icon:ShieldOff,label:"Privacy",to:"/settings/privacy"},
  {icon:Bell,label:"Notification settings",to:"/settings/notifications"},
  {icon:HelpCircle,label:"Help Center",to:"/help"},
+ {icon:HelpCircle,label:"Support tickets",to:"/contact"},
 ] as const;
 export function isMoreRoute(path:string){
  return secondary.some(item=>path===item.to||path.startsWith(item.to+"/"))||path==="/admin";
