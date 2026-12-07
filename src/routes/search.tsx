@@ -1,3 +1,4 @@
+import {ResilientImage} from "@/components/ui/resilient-image";
 import { SITE_URL } from "@/lib/site";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -127,7 +128,7 @@ function SearchPage() {
                     >
                       <div className="h-10 w-10 flex-shrink-0 overflow-hidden rounded-full bg-muted">
                         {u.avatar_url ? (
-                          <img src={u.avatar_url} alt={u.display_name ?? u.username} className="h-full w-full object-cover" />
+                          <ResilientImage src={u.avatar_url} alt={u.display_name ?? u.username} className="h-full w-full object-cover" />
                         ) : (
                           <div className="flex h-full w-full items-center justify-center text-sm font-bold text-muted-foreground">
                             {(u.display_name ?? u.username).charAt(0).toUpperCase()}

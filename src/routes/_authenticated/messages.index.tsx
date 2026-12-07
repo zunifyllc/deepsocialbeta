@@ -1,3 +1,4 @@
+import {ResilientImage} from "@/components/ui/resilient-image";
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSuspenseQuery } from "@tanstack/react-query";
@@ -80,7 +81,7 @@ function MessagesInbox() {
               >
                 <div className="h-12 w-12 shrink-0 overflow-hidden rounded-full bg-muted">
                   {conversation.other?.avatar_url ? (
-                    <img
+                    <ResilientImage
                       src={conversation.other.avatar_url}
                       alt={conversation.other.display_name ?? conversation.other.username}
                       className="h-full w-full object-cover"

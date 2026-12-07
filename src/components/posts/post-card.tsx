@@ -1,3 +1,4 @@
+import {ResilientImage} from "@/components/ui/resilient-image";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { BarChart3, FolderPlus, MessageCircle, MoreHorizontal, Pencil, Pin, PinOff, Repeat2, Share, Trash2 } from "lucide-react";
@@ -115,7 +116,7 @@ export function PostCard({
         <Link to="/$username" params={{ username: post.author.username }} className="flex-shrink-0">
           <div className="h-10 w-10 overflow-hidden rounded-full bg-muted">
             {post.author.avatar_url ? (
-              <img src={post.author.avatar_url} alt={post.author.display_name ?? post.author.username} className="h-full w-full object-cover" />
+              <ResilientImage src={post.author.avatar_url} alt={post.author.display_name ?? post.author.username} className="h-full w-full object-cover" />
             ) : (
               <div className="flex h-full w-full items-center justify-center text-sm font-bold text-muted-foreground">
                 {(post.author.display_name ?? post.author.username).charAt(0).toUpperCase()}

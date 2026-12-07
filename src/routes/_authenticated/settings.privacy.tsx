@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { AppShell } from "@/components/layout/app-shell";
 import { Button } from "@/components/ui/button";
+import {MessagePrivacySettings} from "@/components/messages/message-privacy-settings";
 import {FollowListPrivacySettings} from "@/components/profile/follow-list-privacy-settings";
 import {
   getMutedUsers,
@@ -73,6 +74,7 @@ function PrivacySettingsPage() {
       </div>
 
       <FollowListPrivacySettings/>
+      <MessagePrivacySettings/>
       <section className="border-b border-border p-4">
         <h2 className="mb-1 text-lg font-bold">Muted accounts</h2>
         <p className="mb-4 text-sm text-muted-foreground">

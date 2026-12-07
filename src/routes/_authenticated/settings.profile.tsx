@@ -1,6 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
+import {ResilientImage} from "@/components/ui/resilient-image";
+import { createFileRoute,useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef } from "react";
 import { Camera, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,9 +29,14 @@ export const Route = createFileRoute("/_authenticated/settings/profile")({
 });
 
 function EditProfilePage() {
-  const { user, profile: authProfile, signOut, refreshProfile } = useAuth();
+  const initial=Route.useLoaderData();
+  return <ProfileEditor key={initial.id} initial={initial}/>;
+}
+function ProfileEditor({initial}:{initial:Profile}) {
+  const {user,signOut,refreshProfile}=useAuth();
+  const router=useRouter();
   const queryClient = useQueryClient();
-  const [profile, setProfile] = useState(authProfile);
+  const [profile, setProfile] = useState(initial);
   const [displayName, setDisplayName] = useState(profile?.display_name ?? "");
   const [username, setUsername] = useState(profile?.username ?? "");
   const [bio, setBio] = useState(profile?.bio ?? "");
@@ -46,20 +52,6 @@ function EditProfilePage() {
   const bannerInputRef = useRef<HTMLInputElement>(null);
   const save = useServerFn(updateProfile);
 
-  useEffect(() => {
-    if (authProfile) {
-      setProfile(authProfile);
-      setDisplayName(authProfile.display_name ?? "");
-      setUsername(authProfile.username ?? "");
-      setBio(authProfile.bio ?? "");
-      setLocation(authProfile.location ?? "");
-      setWebsite(authProfile.website ?? "");
-      setPronouns(authProfile.pronouns ?? "");
-      setAvatarUrl(authProfile.avatar_url ?? "");
-      setBannerUrl(authProfile.banner_url ?? "");
-    }
-  }, [authProfile]);
-
   if (!user || !profile) return null;
 
   const uploadProfileImage = async (
@@ -68,15 +60,22 @@ function EditProfilePage() {
   ) => {
     const input = e.currentTarget;
     const file = input.files?.[0];
-    if (!file || isUploading) return;
+    if (!file || isUploading || isLoading) return;
     setIsUploading(true);
     setMessage("");
     try {
       const url = await uploadMediaFile(file, user.id, purpose);
       if (purpose === "avatars") setAvatarUrl(url);
       else setBannerUrl(url);
+      // Persist the uploaded image immediately without overwriting other unsaved fields.
+      const saved=await save({data:purpose==="avatars"?{avatar_url:url}:{banner_url:url}});
+      setProfile(saved);
+      await refreshProfile();
+      await router.invalidate();
+      void queryClient.invalidateQueries();
+      setMessage("Profile image saved. Other edits still require Save.");
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Image upload failed");
+      setMessage(error instanceof Error ? error.message : "Image upload or save failed. If preview is present, try Save.");
     } finally {
       input.value = "";
       setIsUploading(false);
@@ -91,6 +90,7 @@ function EditProfilePage() {
 
   const handleSave = async () => {
     const normalizedUsername = username.trim().toLowerCase();
+    if (isUploading||isLoading)return;
     if (!/^[a-z0-9_]{3,15}$/.test(normalizedUsername)) {
       setMessage("Username must be 3–15 characters: letters, numbers, or underscores.");
       return;
@@ -113,7 +113,8 @@ function EditProfilePage() {
       setProfile(saved);
       setUsername(saved.username);
       await refreshProfile();
-      await queryClient.invalidateQueries({ queryKey: ["profile"] });
+      await router.invalidate();
+      void queryClient.invalidateQueries();
       setMessage(saved.username !== profile.username ? `Profile saved. Your new profile URL is /${saved.username}` : "Profile saved.");
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Failed to save profile.");
@@ -141,8 +142,9 @@ function EditProfilePage() {
       </div>
 
       <div className="relative h-40 bg-gradient-to-br from-primary/15 via-accent to-muted">
-        {bannerUrl && <img src={bannerUrl} alt="" className="h-full w-full object-cover" />}
+        {bannerUrl && <ResilientImage src={bannerUrl} alt="Profile banner"/>}
         <button
+          disabled={isUploading||isLoading} aria-label="Change banner"
           onClick={() => bannerInputRef.current?.click()}
           className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/50 p-2 text-white"
         >
@@ -154,13 +156,14 @@ function EditProfilePage() {
       <div className="flow-root px-4 pb-4 sm:px-6">
         <div className="relative -mt-12 h-28 w-28 overflow-hidden rounded-xl border-4 border-background bg-muted shadow-sm">
           {avatarUrl ? (
-            <img src={avatarUrl} alt="" className="h-full w-full object-cover" />
+            <ResilientImage src={avatarUrl} alt={displayName||username}/>
           ) : (
             <div className="flex h-full w-full items-center justify-center text-3xl font-bold text-muted-foreground">
               {(profile.display_name ?? profile.username).charAt(0).toUpperCase()}
             </div>
           )}
           <button
+            disabled={isUploading||isLoading} aria-label="Change profile photo"
             onClick={() => avatarInputRef.current?.click()}
             className="absolute inset-0 flex items-center justify-center bg-black/50 text-white opacity-100 transition-opacity sm:opacity-0 sm:hover:opacity-100"
           >

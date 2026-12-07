@@ -18,6 +18,7 @@ export interface Message {
   created_at: string;
   sender?: MessageParticipant | null;
   read_at?: string | null;
+  deleted_at?:string|null;
   history_key?: string;
 }
 
@@ -89,7 +90,7 @@ export const getConversation = createServerFn({ method: "GET" })
     const { getConversationFor } = await import("./neon/features.server");
     const conversation = await getConversationFor(context.userId, data.conversationId);
     if (!conversation) throw new Error("Conversation not found");
-    return { id: conversation.id, request_state:conversation.request_state,requested_by:conversation.requested_by,mutual:conversation.mutual,blocked:conversation.blocked, other: (conversation.other as unknown as MessageParticipant | null) ?? null };
+    return { id: conversation.id, request_state:conversation.request_state,requested_by:conversation.requested_by,mutual:conversation.mutual,blocked:conversation.blocked,can_send:conversation.can_send,last_active_at:conversation.last_active_at, other: (conversation.other as unknown as MessageParticipant | null) ?? null };
   });
 
 export const getMessages = createServerFn({ method: "GET" })
@@ -116,6 +117,7 @@ export const searchMessagePeople=createServerFn({method:"POST"}).middleware([req
  from public.profiles p where p.id<>$1::uuid
  and not exists(select 1 from public.blocked_users b where (b.blocked_by=$1::uuid and b.blocked_user_id=p.id) or (b.blocked_by=p.id and b.blocked_user_id=$1::uuid))
  and not exists(select 1 from public.muted_users m where m.muted_by=$1::uuid and m.muted_user_id=p.id)
+ and public.can_receive_dm($1::uuid,p.id)
  and (($2<>'' and (strpos(lower(p.username),lower($2))>0 or strpos(lower(coalesce(p.display_name,'')),lower($2))>0)) or ($2='' and exists(select 1 from public.follows f where f.follower_id=$1::uuid and f.following_id=p.id)))
  order by (lower(p.username)=lower($2)) desc,mutual desc,p.username,p.id limit 30`,[context.userId,term]);
  });
