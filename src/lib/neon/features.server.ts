@@ -122,7 +122,7 @@ export async function getNotificationSettingsRow(userId: string) {
 export async function listConversations(userId: string) {
   return q(
     `select c.id, c.created_at, c.updated_at,c.request_state,c.requested_by,
-       (select count(*)::int from messages m where m.conversation_id=c.id and m.sender_id<>$1::uuid and m.read_at is null and c.request_state in (\'accepted\',\'pending\')) as unread_count,
+       (select count(*)::int from messages m where m.conversation_id=c.id and m.sender_id<>$1::uuid and m.read_at is null and m.deleted_at is null and c.request_state in (\'accepted\',\'pending\')) as unread_count,
        (select ${participant("pr")} from profiles pr
          where pr.id = (select x from unnest(c.participants) x where x <> $1::uuid limit 1)) as other,
        (select jsonb_build_object('id', m.id, 'content', m.content, 'created_at', m.created_at, 'sender_id', m.sender_id)
@@ -136,8 +136,10 @@ export async function listConversations(userId: string) {
 }
 
 export async function getConversationFor(userId: string, conversationId: string) {
-  return one<{ id: string; other: Row | null; request_state:import("../messages.functions").RequestState; requested_by:string|null;mutual:boolean;blocked:boolean }>(
+  return one<{ id: string; other: Row | null; request_state:import("../messages.functions").RequestState; requested_by:string|null;mutual:boolean;blocked:boolean;can_send:boolean;last_active_at:string|null }>(
     `select c.id,c.request_state,c.requested_by,
+       public.can_receive_dm($1::uuid,(select x from unnest(c.participants) x where x<>$1::uuid limit 1)) as can_send,
+       public.dm_presence_for((select x from unnest(c.participants) x where x<>$1::uuid limit 1),$1::uuid) as last_active_at,
        exists(select 1 from public.follows f where f.follower_id=$1::uuid and f.following_id=any(c.participants) and f.following_id<>$1::uuid) and exists(select 1 from public.follows f where f.following_id=$1::uuid and f.follower_id=any(c.participants) and f.follower_id<>$1::uuid) as mutual,
        exists(select 1 from public.blocked_users b where (b.blocked_by=$1::uuid and b.blocked_user_id=any(c.participants)) or (b.blocked_user_id=$1::uuid and b.blocked_by=any(c.participants))) as blocked,
        (select ${participant("pr")} from profiles pr
@@ -148,7 +150,7 @@ export async function getConversationFor(userId: string, conversationId: string)
 }
 
 export async function listMessages(userId:string,conversationId:string,beforeId?:string) {
- const rows=await q(`select m.id,m.conversation_id,m.sender_id,m.content,m.created_at,
+ const rows=await q(`select m.id,m.conversation_id,m.sender_id,m.content,m.created_at,m.deleted_at,
    to_char(m.created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as history_key,
    case when m.sender_id<>$1::uuid or c.request_state='accepted' then m.read_at else null end as read_at,
    ${participant("s")} as sender

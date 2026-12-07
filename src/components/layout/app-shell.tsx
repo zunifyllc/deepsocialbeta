@@ -1,3 +1,4 @@
+import {useMessagePresence} from "@/hooks/use-message-presence";
 import { type ReactNode } from "react";
 import { LegalLinks } from "@/components/layout/legal-links";
 import { Sidebar } from "./sidebar";
@@ -10,6 +11,7 @@ interface AppShellProps {
 }
 
 export function AppShell({ children, hideRightSidebar = false }: AppShellProps) {
+  useMessagePresence();
   return (
     <div className="min-h-screen bg-muted/40 text-foreground">
       <div className="mx-auto flex min-h-screen w-full max-w-[1440px]">
