@@ -1,5 +1,6 @@
+import {ResilientImage} from "@/components/ui/resilient-image";
 import { useState } from "react";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { useMediaUrls } from "@/lib/media";
 
 interface MediaGridProps {
@@ -34,7 +35,7 @@ export function MediaGrid({ media, videoUrls=[] }: MediaGridProps) {
             className={`relative overflow-hidden bg-muted ${media.length === 1 ? "aspect-video" : "h-full min-h-32"}`}
           >
             {url ? (
-              <img src={url} alt={`Post image ${i + 1}`} loading="lazy" className="h-full w-full object-cover" />
+              <ResilientImage src={url} alt={`Post image ${i + 1}`} loading="lazy" className="h-full w-full object-cover" fallback={<span className="flex h-full items-center justify-center p-3 text-sm text-muted-foreground">Image unavailable</span>}/>
             ) : (
               <div className="h-full w-full animate-pulse bg-muted" />
             )}
@@ -44,8 +45,9 @@ export function MediaGrid({ media, videoUrls=[] }: MediaGridProps) {
 
       <Dialog open={openIndex !== null} onOpenChange={(open) => !open && setOpenIndex(null)}>
         <DialogContent className="max-w-4xl border-0 bg-transparent p-0 shadow-none">
+          <DialogTitle className="sr-only">Post image</DialogTitle>
           {openIndex !== null && urls[openIndex] && (
-            <img
+            <ResilientImage
               src={urls[openIndex]}
               alt={`Post image ${openIndex + 1} enlarged`}
               className="max-h-[85vh] w-full rounded-xl object-contain"

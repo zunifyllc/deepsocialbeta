@@ -20,6 +20,7 @@ export interface Post {
   media_urls: string[] | null;
   video_urls?: string[];
   like_count: number;
+  reactions?: import('./reactions').ReactionCounts;
   reply_count: number;
   repost_count: number;
   created_at: string;

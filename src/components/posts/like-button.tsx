@@ -1,3 +1,4 @@
+import {toast} from "sonner";
 import { useEffect, useState } from "react";
 import { Heart } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
@@ -47,6 +48,8 @@ export function LikeButton({ postId, initialLikes }: LikeButtonProps) {
       const result = await toggle({ data: { postId } });
       setLiked(result.liked);
       setLikes((prev) => (result.liked ? prev + 1 : Math.max(prev - 1, 0)));
+    } catch {
+      toast.error("Could not update like. Try again.");
     } finally {
       setIsLoading(false);
     }

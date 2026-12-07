@@ -1,3 +1,5 @@
+import {EmojiPicker} from "@/components/ui/emoji-picker";
+import {ResilientImage} from "@/components/ui/resilient-image";
 import { useState, useRef, useEffect } from "react";
 import { Image as ImageIcon, X, Loader2, BarChart2, Clock, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -48,6 +50,7 @@ export function PostComposer({
   const [scheduleValue, setScheduleValue] = useState("");
   const [showSchedule, setShowSchedule] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const gifInputRef=useRef<HTMLInputElement>(null);
   const videoInputRef = useRef<HTMLInputElement>(null);
   const adding = useRef(false);
   const [addingFiles, setAddingFiles] = useState(false);
@@ -170,7 +173,7 @@ export function PostComposer({
       <div className="flex gap-3">
         <div className="h-10 w-10 flex-shrink-0 overflow-hidden rounded-full bg-muted">
           {profile.avatar_url ? (
-            <img src={profile.avatar_url} alt={profile.display_name ?? profile.username} className="h-full w-full object-cover" />
+            <ResilientImage src={profile.avatar_url} alt={profile.display_name ?? profile.username}/>
           ) : (
             <div className="flex h-full w-full items-center justify-center text-sm font-bold text-muted-foreground">
               {(profile.display_name ?? profile.username).charAt(0).toUpperCase()}
@@ -256,8 +259,11 @@ export function PostComposer({
             </p>
           )}
 
-          <div className="mt-3 flex items-center justify-between border-t border-border pt-3">
-            <div className="flex items-center gap-1">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+            <div className="flex flex-wrap items-center gap-1">
+              <EmojiPicker disabled={isSubmitting} onChoose={emoji=>setContent(prev=>prev.length+emoji.length<=280?prev+emoji:prev)}/>
+              <button type="button" aria-label="Upload GIF" title="Upload your own GIF, up to 5 MB" onClick={()=>gifInputRef.current?.click()} disabled={hasVideo||isUploading||isSubmitting||media.length>=MAX_MEDIA_PER_POST} className="rounded-md border border-primary px-1.5 py-1 text-xs font-bold text-primary hover:bg-primary/10 disabled:opacity-50">GIF</button>
+              <input ref={gifInputRef} type="file" accept="image/gif" hidden onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value="";if(file){if(file.type!=="image/gif"){setError("Choose a GIF file.");return;}void addFiles([file]);}}}/>
               <button
                 type="button"
                 aria-label="Add images"

@@ -1,3 +1,4 @@
+import {EmojiPicker} from "@/components/ui/emoji-picker";
 import { useState } from "react";
 import { Send } from "lucide-react";
 import { toast } from "sonner";
@@ -38,6 +39,7 @@ export function MessageComposer({ onSend, disabled }: MessageComposerProps) {
         void submit();
       }}
     >
+      <EmojiPicker disabled={!!disabled||isSending} onChoose={emoji=>setValue(prev=>prev.length+emoji.length<=2000?prev+emoji:prev)}/>
       <input
         value={value}
         onChange={(event) => setValue(event.target.value)}
@@ -45,7 +47,7 @@ export function MessageComposer({ onSend, disabled }: MessageComposerProps) {
         maxLength={2000}
         disabled={disabled}
         data-testid="message-input"
-        className="min-h-11 flex-1 rounded-full bg-muted px-4 py-2.5 text-[15px] outline-none placeholder:text-muted-foreground focus:ring-1 focus:ring-primary"
+        className="min-h-11 min-w-0 flex-1 rounded-full bg-muted px-4 py-2.5 text-[15px] outline-none placeholder:text-muted-foreground focus:ring-1 focus:ring-primary"
       />
       <Button
         type="submit"
