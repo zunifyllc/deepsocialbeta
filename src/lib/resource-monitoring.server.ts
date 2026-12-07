@@ -5,8 +5,8 @@ import { capacityStatus, type ResourceKind, type ResourceReading, type ResourceS
 
 const suffix = (slot: number) => String(slot).padStart(2, "0");
 function credential(kind: ResourceKind, slot: number): string | undefined {
-  if (kind === "database") return slot === 1 ? process.env.DATABASE_URL : process.env["DATABASE_URL_" + suffix(slot)];
-  return slot === 1 ? process.env.UPLOADTHING_TOKEN : process.env["UPLOADTHING_TOKEN_" + suffix(slot)];
+  if (kind === "database") return slot === 1 ? process.env["DATABASE_URL"] : process.env["DATABASE_URL_" + suffix(slot)];
+  return slot === 1 ? process.env["UPLOADTHING_TOKEN"] : process.env["UPLOADTHING_TOKEN_" + suffix(slot)];
 }
 
 export function listResourceSlots(): { slots: ResourceSlot[]; authConfigured: boolean } {
@@ -16,7 +16,7 @@ export function listResourceSlots(): { slots: ResourceSlot[]; authConfigured: bo
       slots.push({ kind, slot, configured: Boolean(credential(kind, slot)), active: slot === 1 });
     }
   }
-  return { slots, authConfigured: Boolean(process.env.NEON_AUTH_BASE_URL && process.env.NEON_AUTH_COOKIE_SECRET) };
+  return { slots, authConfigured: Boolean(process.env["NEON_AUTH_BASE_URL"] && process.env["NEON_AUTH_COOKIE_SECRET"]) };
 }
 
 const bytes = z.number().finite().nonnegative();
@@ -58,13 +58,14 @@ export async function inspectResource(kind: ResourceKind, slot: number): Promise
       const rows = await sql.query("select pg_database_size(current_database())::text as bytes, array(select tablename::text from pg_tables where schemaname = 'public') as tables", [], { fetchOptions: { signal: AbortSignal.timeout(8000) } });
       const row = rows[0];
       if (!row) throw new Error("No database response");
-      const dbBytes = Number(row.bytes);
-      if (!Number.isSafeInteger(dbBytes) || dbBytes < 0 || !Array.isArray(row.tables)) throw new Error("Invalid database metrics");
+      const dbBytes = Number(row["bytes"]);
+      if (!Number.isSafeInteger(dbBytes) || dbBytes < 0 || !Array.isArray(row["tables"])) throw new Error("Invalid database metrics");
       reading.connected = true;
       reading.databaseBytes = dbBytes;
-      reading.schemaMissing = NEON_EXPECTED_TABLES.filter((name) => !row.tables.includes(name));
+      const tables = row["tables"] as unknown[];
+      reading.schemaMissing = NEON_EXPECTED_TABLES.filter((name) => !tables.includes(name));
       reading.note = "SQL database size measured. Provider branch quota unknown until project and branch IDs and API key are configured.";
-      const key = process.env.NEON_API_KEY;
+      const key = process.env["NEON_API_KEY"];
       const project = process.env["NEON_PROJECT_ID_" + suffix(slot)];
       const branch = process.env["NEON_BRANCH_ID_" + suffix(slot)];
       if (key && project && branch && /^[a-z0-9-]+$/.test(project) && /^br-[a-z0-9-]+$/.test(branch)) {
@@ -88,5 +89,33 @@ export async function inspectResource(kind: ResourceKind, slot: number): Promise
     return reading;
   } catch {
     return { ...reading, status: "error", note: "Connection or usage check failed. Check deployment configuration and provider dashboard." };
+  }
+}
+
+/** One bounded snapshot per slot per UTC day, updated only by authenticated checks.
+ * History is intentionally separate from provider polling and contains no credentials.
+ */
+export async function recordResourceReading(kind: ResourceKind, slot: number, reading: ResourceReading): Promise<boolean> {
+  try {
+    const { q } = await import("./neon/core.server");
+    await q(`insert into public.resource_usage_snapshots(kind,slot,bucket,checked_at,reading)
+      values ($1,$2,date_trunc('day',now(),'UTC'),$3::timestamptz,$4::jsonb)
+      on conflict(kind,slot,bucket) do update set checked_at=excluded.checked_at,reading=excluded.reading
+      where resource_usage_snapshots.checked_at <= excluded.checked_at`,
+      [kind,slot,reading.checkedAt,JSON.stringify(reading)]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function getResourceHistory(kind: ResourceKind, slot: number): Promise<{available:boolean;readings:ResourceReading[]}> {
+  try {
+    const { q } = await import("./neon/core.server");
+    const rows = await q<{reading:ResourceReading}>(`select reading from public.resource_usage_snapshots
+      where kind=$1 and slot=$2 order by bucket desc limit 30`,[kind,slot]);
+    return { available:true, readings:rows.map(r=>r.reading) };
+  } catch {
+    return { available:false, readings:[] };
   }
 }

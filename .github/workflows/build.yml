@@ -47,5 +47,8 @@ jobs:
       - name: Production build (Vercel preset)
         run: NITRO_PRESET=vercel bun run build
 
+      - name: Resource threshold tests
+        run: bun test tests/resource-monitoring.test.ts
+
       - name: Typecheck
         run: bunx tsc --noEmit
