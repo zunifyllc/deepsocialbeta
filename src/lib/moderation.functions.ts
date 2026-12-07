@@ -17,7 +17,7 @@ export const reportPost = createServerFn({ method: "POST" })
     const {assertNotBlocked} = await import("./privacy-helpers.server");
     await assertNotBlocked(context.userId,target.author_id);
     await one(`insert into public.post_reports(reporter_id,post_id,reason,details)
-      select $1::uuid,p.id,$3,$4 from public.posts p where p.id=$2::uuid and p.status='published' and p.author_id<>$1::uuid
+      select $1::uuid,p.id,$3,$4 from public.posts p where p.id=$2::uuid and p.status='published' and p.author_id<>$1::uuid and public.can_view_published_post(p.id,$1::uuid)
       on conflict (reporter_id,post_id) do nothing returning id`,[context.userId,data.postId,data.reason,data.details]);
     return {success:true};
   });

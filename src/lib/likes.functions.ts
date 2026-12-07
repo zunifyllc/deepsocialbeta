@@ -23,6 +23,7 @@ export const getLikeStatus = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .validator((input) => z.object({ postId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
+    await (await import("./post-visibility.server")).assertPublishedPostVisible(data.postId,context.userId);
     const { isLiked } = await import("./neon/social.server");
     return { liked: await isLiked(context.userId, data.postId) };
   });

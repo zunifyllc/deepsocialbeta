@@ -43,6 +43,7 @@ export const getRepostStatus = createServerFn({ method: "GET" })
   .middleware([requireAuth])
   .validator((input) => z.object({ postId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
+    await (await import("./post-visibility.server")).assertPublishedPostVisible(data.postId,context.userId);
     const [{ isReposted }, { countReposts }] = await Promise.all([
       import("./neon/social.server"),
       import("./neon/posts.server"),

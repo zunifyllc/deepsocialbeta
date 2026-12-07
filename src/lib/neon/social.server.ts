@@ -65,9 +65,9 @@ export async function listRepostersByPost(postId: string): Promise<Row[]> {
     `select u.id, u.username, u.display_name, u.avatar_url, u.is_verified,
             r.quote_content, r.created_at
      from reposts r join profiles u on u.id = r.user_id
-     where r.post_id = $1::uuid
+     where r.post_id = $1::uuid and public.can_view_published_post(r.post_id,$2::uuid) and public.can_view_author_content(r.user_id,$2::uuid)
      order by r.created_at desc`,
-    [postId],
+    [postId,await (await import("../privacy-helpers.server")).getViewerId()],
   );
 }
 

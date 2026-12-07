@@ -20,6 +20,7 @@ export interface Profile {
   created_at: string;
   updated_at: string;
   /** Set when a hard block hides this profile from the current viewer. */
+  followersOnly?:boolean;
   blockState?: "by-me" | "by-them" | null;
 }
 
@@ -56,6 +57,9 @@ export const getProfileByUsername = createServerFn({ method: "GET" })
     const { getViewerId, getBlockState } = await import("./privacy-helpers.server");
     const viewerId = await getViewerId();
     const blockState = viewerId ? await getBlockState(viewerId, found.id) : null;
+    const {one}=await import("./neon/core.server");
+    const settings=await one<{followers_only:boolean}>("select followers_only from public.profile_content_privacy where user_id=$1::uuid",[found.id]);
+    found.followersOnly=settings?.followers_only===true;
     if (!blockState) return found;
 
     return {

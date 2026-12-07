@@ -37,8 +37,9 @@ export const Route = createFileRoute("/$username")({
   component: ProfilePage,
 });
 
-const pinnedPostQueryOptions = (userId: string) => ({
-  queryKey: ["pinned-post", userId],
+const pinnedPostQueryOptions = (userId: string,viewer:string|undefined) => ({
+  queryKey: ["pinned-post", userId,viewer??"guest"],
+  staleTime:0,
   queryFn: () => getPinnedPost({ data: { userId } }),
 });
 
@@ -61,7 +62,7 @@ function ProfilePage() {
   const mode=activeTab==="posts"||activeTab==="likes"?"profile":activeTab;
   const feed=useFeedPages(["user-posts",profile.id,mode],{mode,userId:profile.id},activeTab!=="likes");
   const { data: counts } = useSuspenseQuery(followCountsQueryOptions(profile.id));
-  const { data: pinnedPost } = useQuery(pinnedPostQueryOptions(profile.id));
+  const { data: pinnedPost } = useQuery(pinnedPostQueryOptions(profile.id,user?.id));
   const isOwnProfile = user?.id === profile.id;
   const { data: likedPosts } = useQuery(likedPostsQueryOptions(profile.id, activeTab === "likes" && isOwnProfile));
   const remove = useServerFn(deletePost);
@@ -106,6 +107,7 @@ function ProfilePage() {
         onTabChange={setActiveTab}
       />
 
+      {profile.followersOnly&&<div className="border-b border-border px-4 py-3 text-sm text-muted-foreground">Private profile · Only approved followers can see posts.</div>}
       {blockState ? (
         <div className="p-8 text-center text-muted-foreground">
           <p className="text-xl font-bold">
