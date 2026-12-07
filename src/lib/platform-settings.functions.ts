@@ -15,7 +15,7 @@ export const savePlatformSettings=createServerFn({method:"POST"}).middleware([re
 export const changeMaintenance=createServerFn({method:"POST"}).middleware([requireAuth]).validator(v=>z.object({revision:z.number().int().nonnegative(),minutes:z.union([z.literal(0),z.literal(15),z.literal(30),z.literal(60),z.literal(120)])}).parse(v)).handler(async({context,data})=>{
  await admin(context.userId);const {one}=await import("./neon/core.server");const r=await one<{settings:PlatformSettings}>("select public.change_platform_maintenance($1::uuid,$2::int,$3::int) as settings",[context.userId,data.revision,data.minutes]);if(!r)throw new Error("Save failed");return r.settings;
 });
-export type SettingsAudit={id:string;actor_username:string;action:string;created_at:string;previous_values:Record<string,unknown>;new_values:Record<string,unknown>};
+export type SettingsAudit={id:string;actor_username:string;action:string;created_at:string;previous_values:Record<string,string|number|boolean|null>;new_values:Record<string,string|number|boolean|null>};
 export const listPlatformAudit=createServerFn({method:"POST"}).middleware([requireAuth]).validator(v=>z.object({page:z.number().int().min(0).max(1000)}).parse(v)).handler(async({context,data})=>{
  await admin(context.userId);const {q}=await import("./neon/core.server");const rows=await q<SettingsAudit>("select id,actor_username,action,created_at,previous_values,new_values from public.platform_settings_audit order by created_at desc,id desc limit 21 offset $1",[data.page*20]);return {items:rows.slice(0,20),more:rows.length>20};
 });
