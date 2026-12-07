@@ -74,6 +74,8 @@ function AuthPage() {
       } else {
         const { error } = await authClient.signIn.email({ email, password });
         if (error) throw new Error(error.message ?? "Sign in failed");
+        const session=await authClient.getSession({query:{disableCookieCache:true}});
+        if(session.error||!session.data?.user)throw new Error("Sign-in did not establish an authenticated session. Additional verification may be required.");
         await router.navigate({ to: "/home" });
       }
     } catch (err) {
