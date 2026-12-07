@@ -34,7 +34,7 @@ export const Route = createFileRoute("/explore")({
       { property: "og:description", content: "Discover public posts and trending hashtags on DeepSocial." },
     ],
   }),
-  loader:async({context,deps})=>{const tag=deps.hashtag.trim().replace(/^#/,"").slice(0,60);await context.queryClient.ensureInfiniteQueryData({queryKey:["explore",tag,"guest"],initialPageParam:null as FeedCursor|null,queryFn:({pageParam})=>getFeedPage({data:{mode:tag?"hashtag":"global",hashtag:/^[a-z0-9_]{2,50}$/i.test(tag)?tag:undefined,cursor:pageParam}}),getNextPageParam:p=>p.next??undefined});},
+  loader:async({context,deps})=>{const tag=deps.hashtag.trim().replace(/^#/,"").slice(0,60);const page=await getFeedPage({data:{mode:tag?"hashtag":"global",hashtag:/^[a-z0-9_]{2,50}$/i.test(tag)?tag:undefined}});context.queryClient.setQueryData(["explore",tag,page.scope],{pages:[page],pageParams:[null as FeedCursor|null]});},
   component: ExplorePage,
   errorComponent: ({ error }) => (
     <div role="alert" className="p-8 text-center text-muted-foreground">

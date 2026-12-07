@@ -9,7 +9,7 @@ export type FeedPageRow=Post&{event_id:string;kind:0|1;event_time:string};
 export const getFeedPage=createServerFn({method:"POST"}).validator(v=>input.parse(v)).handler(async({data})=>{
  const {getViewerId,getHiddenAuthorIds}=await import("./privacy-helpers.server");
  const viewer=await getViewerId();
- if(data.mode==="following"&&!viewer||["profile","replies","media","reposts"].includes(data.mode)&&!data.userId||data.mode==="hashtag"&&!data.hashtag)return {items:[] as Post[],next:null};
+ if(data.mode==="following"&&!viewer||["profile","replies","media","reposts"].includes(data.mode)&&!data.userId||data.mode==="hashtag"&&!data.hashtag)return {items:[] as Post[],next:null,scope:viewer??"guest"};
  const {readFeedPage}=await import("./neon/feed-page.server");
- return readFeedPage(data,viewer,viewer?await getHiddenAuthorIds(viewer):[]);
+ return {...await readFeedPage(data,viewer,viewer?await getHiddenAuthorIds(viewer):[]),scope:viewer??"guest"};
 });
