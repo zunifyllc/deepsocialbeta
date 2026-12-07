@@ -1,0 +1,9 @@
+# Resource monitoring — phase 1
+
+The existing TanStack Start application retains its primary Neon and UploadThing connections. Admin > Resources inventories 21 database slots and 21 UploadThing slots, with authenticated on-demand connection and usage checks. No credential values are sent to browsers. Extra slots are optional, server-only environment variables. Slot 01 intentionally uses the existing DATABASE_URL and UPLOADTHING_TOKEN.
+
+Neon project and branch IDs and a scoped API key are optional; without verified branch quota metrics, SQL size is displayed separately and capacity status is unknown. Confirm that each configured project and branch ID matches its connection string. A branch limit is not an organization-wide limit. UploadThing total usage and app-only usage are distinct; apps can share quota.
+
+This phase intentionally does NOT change active database or storage routing, create resources, persist historical usage, send background alerts, or support switching. Existing queries rely on one database and cross-table joins/foreign keys. Existing uploads and deletes assume one token. Do not switch environment variables to empty databases or new storage apps. Before enabling allocation switches, implement and test durable record ownership, cross-resource queries and updates, provider-specific media ownership and callbacks, deletion routing, shared quota and concurrency controls, and audit/rollback. Never provision resources to evade quotas. Existing legacy media access must also remain intact.
+
+Use preview and the existing PR build checks before production deployment. Test admin and non-admin access; unconfigured slots; invalid credentials; provider API failure; thresholds; unchanged login, feed, media and deletion behavior. No production data migration is needed in this phase.
