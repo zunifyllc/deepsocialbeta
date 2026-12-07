@@ -1,3 +1,6 @@
+import {useAuth} from "@/hooks/use-auth";
+import {ResilientImage} from "@/components/ui/resilient-image";
+import {PlatformSettingsPanel} from "@/components/admin/platform-settings-panel";
 import { useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -39,6 +42,7 @@ function VerifiedTick() {
 }
 
 function AdminPage() {
+  const {user}=useAuth();
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const pageSize = 25;
@@ -52,19 +56,20 @@ function AdminPage() {
   const unverify = useServerFn(unverifyUser);
 
   const { data: status, isLoading: statusLoading } = useQuery({
-    queryKey: ["admin-status"],
+    queryKey: ["admin-status",user?.id],
+    enabled:!!user,
     queryFn: () => fetchStatus({}),
   });
 
   const { data: overview, isError: overviewError, isLoading: overviewLoading } = useQuery({
-    queryKey: ["admin-overview"],
+    queryKey: ["admin-overview",user?.id],
     queryFn: () => fetchOverview({}),
     enabled: status?.isAdmin === true,
     staleTime: 30_000,
   });
 
   const { data: users, isLoading, isError: usersError } = useQuery({
-    queryKey: ["admin-users", debounced, page],
+    queryKey: ["admin-users",user?.id, debounced, page],
     queryFn: () => fetchUsers({ data: { search: debounced || undefined, page, pageSize } }),
     enabled: status?.isAdmin === true,
   });
@@ -110,6 +115,7 @@ function AdminPage() {
               </div>
             )}
           </section>
+          <PlatformSettingsPanel/>
           <ModerationPanel />
           <MessageReportsPanel/>
           <ProfileReportsPanel/>
@@ -137,7 +143,7 @@ function AdminPage() {
                 <li key={u.id} className="flex items-center gap-3 border-b border-border px-4 py-3">
                   <div className="h-10 w-10 flex-shrink-0 overflow-hidden rounded-full bg-muted">
                     {u.avatar_url ? (
-                      <img src={u.avatar_url} alt={u.display_name ?? u.username} className="h-full w-full object-cover" />
+                      <ResilientImage src={u.avatar_url} alt={u.display_name ?? u.username}/>
                     ) : (
                       <div className="flex h-full w-full items-center justify-center text-sm font-bold text-muted-foreground">
                         {(u.display_name ?? u.username).charAt(0).toUpperCase()}
