@@ -25,12 +25,13 @@ function SecurityForm({userId,verified}:{userId:string;verified:boolean}){
  const load=async()=>{if(sessionLock.current)return;sessionLock.current=true;setLoading(true);setSessionStatus("");try{
   const active=await authClient.getSession({query:{disableCookieCache:true}});
   if(active.error||!active.data?.session||active.data.user?.id!==userId)throw new Error("Session unavailable");
+  const sessionId=active.data.session.id;
   const result=await authClient.listSessions();
   if(result.error||!Array.isArray(result.data))throw new Error("Could not load sessions");
   if(!mounted.current)return;
   const own=result.data.filter(s=>s.userId===userId&&new Date(s.expiresAt).getTime()>Date.now()) as SessionRow[];
-  if(!own.some(s=>s.id===active.data.session.id))throw new Error("Current device could not be identified");
-  setSessions(own);setCurrentId(active.data.session.id);setLoaded(true);
+  if(!own.some(s=>s.id===sessionId))throw new Error("Current device could not be identified");
+  setSessions(own);setCurrentId(sessionId);setLoaded(true);
  }catch{if(mounted.current){setSessions([]);setCurrentId(null);setLoaded(false);setSessionStatus("Could not load active sessions. Sign in again if this persists.");}}finally{sessionLock.current=false;if(mounted.current)setLoading(false);}};
  const change=async(e:React.FormEvent)=>{e.preventDefault();if(passwordLock.current)return;setPasswordStatus(null);
  if(next.length<12||next.length>128||next!==confirm||next===current){setPasswordStatus({ok:false,text:"Use a different password of 12–128 characters and enter matching confirmation."});return;}
