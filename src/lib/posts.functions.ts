@@ -146,6 +146,7 @@ export const createPost = createServerFn({ method: "POST" })
       // Scheduled replies are not supported; only published posts can be
       // replied to, and the reply must publish immediately.
       if (data.scheduledAt) throw new Error("Replies cannot be scheduled");
+      await (await import("./post-visibility.server")).assertPublishedPostVisible(data.parentPostId,context.userId);
       const parent = await W.postAuthor(data.parentPostId);
       if (!parent || parent.status !== "published") throw new Error("Post not found");
       if (parent.author_id !== context.userId) {

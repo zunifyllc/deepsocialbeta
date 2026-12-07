@@ -106,7 +106,7 @@ export async function listBookmarkedPosts(
      from bookmarks b
      join posts p on p.id = b.post_id
      left join profiles a on a.id = p.author_id
-     where b.user_id = $1::uuid and p.status='published'
+     where b.user_id = $1::uuid and p.status='published' and public.can_view_published_post(p.id,$1::uuid)
        and ($2::timestamptz is null or b.created_at < $2::timestamptz)
        and (
          $4 = 'all'

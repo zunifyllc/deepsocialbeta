@@ -66,7 +66,7 @@ export const Route = createFileRoute("/sitemap.xml")({
         if (postRouteId && isSitemapRouteIncluded(postRoute)) {
           for (let offset = 0; ; offset += pageSize) {
             const rows = await q<{ id: string }>(
-              `select id from public.posts where status = 'published' order by id asc limit $1 offset $2`,
+              `select id from public.posts where status = 'published' and public.can_view_published_post(id,null::uuid) order by id asc limit $1 offset $2`,
               [pageSize, offset],
             );
             if (rows.length === 0) break;
@@ -90,7 +90,7 @@ export const Route = createFileRoute("/sitemap.xml")({
           );
         }
         return new Response(sitemapXML(BASE_URL, entries), {
-          headers: { "Content-Type": "application/xml", "Cache-Control": "public, max-age=3600" },
+          headers: { "Content-Type": "application/xml", "Cache-Control": "no-store" },
         });
       },
     },

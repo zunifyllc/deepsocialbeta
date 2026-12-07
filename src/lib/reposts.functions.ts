@@ -27,6 +27,7 @@ export const toggleRepost = createServerFn({ method: "POST" })
     await (await import("./neon/safety.server")).consumeSocialQuota(context.userId,"repost");
     const W = await import("./neon/writes.server");
     await W.ensureActor(context.userId);
+    await (await import("./post-visibility.server")).assertPublishedPostVisible(data.postId,context.userId);
     const target = await W.postAuthor(data.postId);
     if (!target || target.status !== "published") throw new Error("Post not found");
     if (target.author_id !== context.userId) {
