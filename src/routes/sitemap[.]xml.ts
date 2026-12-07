@@ -43,7 +43,7 @@ export const Route = createFileRoute("/sitemap.xml")({
         if (profileRouteId && isSitemapRouteIncluded(profileRoute)) {
           for (let offset = 0; ; offset += pageSize) {
             const rows = await q<{ username: string }>(
-              `select username from public.profiles order by username asc limit $1 offset $2`,
+              `select username from public.profiles where public.can_view_author_content(id,null::uuid) order by username asc limit $1 offset $2`,
               [pageSize, offset],
             );
             if (rows.length === 0) break;

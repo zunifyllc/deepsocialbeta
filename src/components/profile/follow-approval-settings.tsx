@@ -7,11 +7,13 @@ import {Switch} from "@/components/ui/switch";
 import {ResilientImage} from "@/components/ui/resilient-image";
 import {getFollowApproval,saveFollowApproval,listFollowRequests,respondFollowRequest} from "@/lib/follow-approval.functions";
 import {toast} from "sonner";
+import {getPrivateProfileSettings} from "@/lib/private-profile.functions";
 export function FollowApprovalSettings(){
  const {user}=useAuth(),client=useQueryClient(),key=["follow-approval",user?.id];
  const value=useQuery({queryKey:key,queryFn:()=>getFollowApproval(),enabled:!!user});
+ const privateState=useQuery({queryKey:["private-profile",user?.id],queryFn:()=>getPrivateProfileSettings(),enabled:!!user});
  const save=useMutation({mutationFn:(enabled:boolean)=>saveFollowApproval({data:{enabled}}),onSuccess:enabled=>{client.setQueryData(key,enabled);void client.invalidateQueries({queryKey:["follow-status"]});toast.success("Follow approval saved");},onError:()=>toast.error("Could not save follow approval")});
- return <section id="follow-requests" className="space-y-4 border-b border-border p-4 scroll-mt-20"><h2 className="text-lg font-bold">Follow approval</h2><div className="flex items-center justify-between gap-3"><label htmlFor="approve-followers" className="min-w-0"><span className="block font-medium">Approve new followers</span><span className="block text-sm text-muted-foreground">New followers must request approval. Existing followers stay connected. This setting does not make your profile or posts private.</span></label><Switch id="approve-followers" checked={value.data===true} disabled={value.isLoading||value.isError||save.isPending} onCheckedChange={enabled=>save.mutate(enabled)}/></div>{value.isError&&<Button variant="outline" onClick={()=>void value.refetch()}>Retry settings</Button>}<IncomingFollowRequests/></section>;
+ return <section id="follow-requests" className="space-y-4 border-b border-border p-4 scroll-mt-20"><h2 className="text-lg font-bold">Follow approval</h2><div className="flex items-center justify-between gap-3"><label htmlFor="approve-followers" className="min-w-0"><span className="block font-medium">Approve new followers</span><span className="block text-sm text-muted-foreground">New followers must request approval. Existing followers stay connected. {privateState.data?.privateProfile?"Required while your private profile is enabled.":"This setting alone does not make posts private."}</span></label><Switch id="approve-followers" checked={value.data===true} disabled={value.isLoading||value.isError||save.isPending||privateState.data?.privateProfile===true} onCheckedChange={enabled=>save.mutate(enabled)}/></div>{value.isError&&<Button variant="outline" onClick={()=>void value.refetch()}>Retry settings</Button>}<IncomingFollowRequests/></section>;
 }
 export function IncomingFollowRequests(){
  const {user}=useAuth(),client=useQueryClient(),[page,setPage]=useState(0);

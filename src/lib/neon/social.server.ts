@@ -4,7 +4,7 @@ import { q, one, type Row } from "./core.server";
 /* ---------------------------------- likes --------------------------------- */
 
 export async function isLiked(userId: string, postId: string): Promise<boolean> {
-  const row = await one(`select id from likes where user_id = $1::uuid and post_id = $2::uuid`, [
+  const row = await one(`select id from likes where user_id = $1::uuid and post_id = $2::uuid and public.can_view_published_post(post_id,$1::uuid)`, [
     userId,
     postId,
   ]);
@@ -52,7 +52,7 @@ export async function listSuggestedUsers(limit: number, hidden: string[]): Promi
 /* --------------------------------- reposts -------------------------------- */
 
 export async function isReposted(userId: string, postId: string): Promise<boolean> {
-  const row = await one(`select id from reposts where user_id = $1::uuid and post_id = $2::uuid`, [
+  const row = await one(`select id from reposts where user_id = $1::uuid and post_id = $2::uuid and public.can_view_published_post(post_id,$1::uuid)`, [
     userId,
     postId,
   ]);
@@ -78,7 +78,7 @@ export async function getBookmark(
   postId: string,
 ): Promise<{ id: string; collection_id: string | null } | null> {
   return one(
-    `select id, collection_id from bookmarks where user_id = $1::uuid and post_id = $2::uuid`,
+    `select id, collection_id from bookmarks where user_id = $1::uuid and post_id = $2::uuid and public.can_view_published_post(post_id,$1::uuid)`,
     [userId, postId],
   );
 }
@@ -101,7 +101,7 @@ export async function listBookmarkedPosts(
             array(select m.public_url from public.media_assets m where m.public_url=any(p.media_urls) and m.media_kind='video' and m.owner_id=p.author_id) as video_urls,
             p.like_count, p.reply_count, p.repost_count, p.created_at, p.updated_at,
             p.edited_at, p.is_edited, p.status, p.scheduled_at,
-            case when a.id is null then null else to_jsonb(a) end as author,
+            case when a.id is null then null else jsonb_build_object('id',a.id,'username',a.username,'display_name',a.display_name,'avatar_url',a.avatar_url,'is_verified',a.is_verified) end as author,
             (select jsonb_build_object('id', pl.id) from polls pl where pl.post_id = p.id limit 1) as poll
      from bookmarks b
      join posts p on p.id = b.post_id
@@ -135,7 +135,7 @@ export async function listCollections(userId: string) {
     [userId],
   );
   const rows = await q<{ collection_id: string | null }>(
-    `select collection_id from bookmarks where user_id = $1::uuid`,
+    `select collection_id from bookmarks where user_id = $1::uuid and public.can_view_published_post(post_id,$1::uuid)`,
     [userId],
   );
 

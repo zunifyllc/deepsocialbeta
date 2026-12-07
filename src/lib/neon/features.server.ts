@@ -162,36 +162,16 @@ export async function listMessages(userId:string,conversationId:string,beforeId?
 }
 
 // ----------------------------------------------------------------- polls ---
-export async function readPollResultsNeon(pollId: string, userId: string | null): Promise<PollResults> {
-  const poll = await one<{ id: string; post_id: string; created_at: string; duration: string | null }>(
-    `select pl.id, pl.post_id, pl.created_at, pl.duration::text as duration
-     from polls pl
-     join posts p on p.id = pl.post_id
-     where pl.id = $1::uuid and p.status = 'published' and public.can_view_published_post(p.id,$2::uuid)`,
-    [pollId,userId],
-  );
-  if (!poll) throw new Error("Poll not found");
-  const options = await q<{ id: string; content: string; position: number }>(
-    `select id, content, position from poll_options where poll_id = $1::uuid order by position asc`,
-    [pollId],
-  );
-  const votes = await q<{ option_id: string; user_id: string }>(
-    `select option_id, user_id from poll_votes where poll_id = $1::uuid`,
-    [pollId],
-  );
-  const counts = new Map<string, number>();
-  for (const v of votes) counts.set(v.option_id, (counts.get(v.option_id) ?? 0) + 1);
-  const endsAt = poll.duration ? new Date(endsAtMs(poll.created_at, poll.duration)).toISOString() : null;
-  return {
-    pollId: poll.id,
-    postId: poll.post_id,
-    createdAt: poll.created_at,
-    endsAt,
-    expired: endsAt ? Date.now() > new Date(endsAt).getTime() : false,
-    totalVotes: votes.length,
-    userVotedOptionId: userId ? votes.find((v) => v.user_id === userId)?.option_id ?? null : null,
-    options: options.map((o) => ({ ...o, voteCount: counts.get(o.id) ?? 0 })),
-  };
+export async function readPollResultsNeon(pollId:string,userId:string|null):Promise<PollResults>{
+ const poll=await one<{id:string;post_id:string;created_at:string;duration:string|null;options:{id:string;content:string;position:number;voteCount:number}[];totalVotes:number;userVotedOptionId:string|null}>(`
+ select pl.id,pl.post_id,pl.created_at,pl.duration::text as duration,
+ coalesce((select jsonb_agg(jsonb_build_object('id',o.id,'content',o.content,'position',o.position,'voteCount',(select count(*)::int from public.poll_votes v where v.option_id=o.id and v.poll_id=pl.id)) order by o.position) from public.poll_options o where o.poll_id=pl.id),'[]'::jsonb) as options,
+ (select count(*)::int from public.poll_votes v where v.poll_id=pl.id) as "totalVotes",
+ (select option_id from public.poll_votes where poll_id=pl.id and user_id=$2::uuid limit 1) as "userVotedOptionId"
+ from public.polls pl where pl.id=$1::uuid and public.can_view_published_post(pl.post_id,$2::uuid)`,[pollId,userId]);
+ if(!poll)throw new Error("Poll not found");
+ const endsAt=poll.duration?new Date(endsAtMs(poll.created_at,poll.duration)).toISOString():null;
+ return {pollId:poll.id,postId:poll.post_id,createdAt:poll.created_at,endsAt,expired:endsAt?Date.now()>new Date(endsAt).getTime():false,totalVotes:poll.totalVotes,userVotedOptionId:poll.userVotedOptionId,options:poll.options};
 }
 
 // ----------------------------------------------------------------- lists ---
