@@ -1,3 +1,4 @@
+import {SupportTickets} from "@/components/support/support-tickets";
 import {useAuth} from "@/hooks/use-auth";
 import {ResilientImage} from "@/components/ui/resilient-image";
 import {PlatformSettingsPanel} from "@/components/admin/platform-settings-panel";
@@ -43,6 +44,7 @@ function VerifiedTick() {
 
 function AdminPage() {
   const {user}=useAuth();
+  const [section,setSection]=useState<"overview"|"users"|"moderation"|"settings"|"support"|"privacy">("overview");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const pageSize = 25;
@@ -64,14 +66,14 @@ function AdminPage() {
   const { data: overview, isError: overviewError, isLoading: overviewLoading } = useQuery({
     queryKey: ["admin-overview",user?.id],
     queryFn: () => fetchOverview({}),
-    enabled: status?.isAdmin === true,
+    enabled: status?.isAdmin === true&&section==="overview",
     staleTime: 30_000,
   });
 
   const { data: users, isLoading, isError: usersError } = useQuery({
     queryKey: ["admin-users",user?.id, debounced, page],
     queryFn: () => fetchUsers({ data: { search: debounced || undefined, page, pageSize } }),
-    enabled: status?.isAdmin === true,
+    enabled: status?.isAdmin === true&&section==="users",
   });
 
   const toggle = useMutation({
@@ -98,7 +100,8 @@ function AdminPage() {
         <p className="p-6 text-muted-foreground">You don’t have access to this page.</p>
       ) : (
         <>
-          <section aria-label="Platform analytics" className="border-b border-border p-4">
+          <nav aria-label="Admin sections" className="flex flex-wrap gap-2 border-b border-border p-3">{(["overview","users","moderation","settings","support","privacy"] as const).map(s=><Button key={s} size="sm" variant={section===s?"default":"outline"} aria-pressed={section===s} onClick={()=>setSection(s)}>{s==="privacy"?"Account deletion":s.charAt(0).toUpperCase()+s.slice(1)}</Button>)}</nav>
+          {section==="overview"&&<section aria-label="Platform analytics" className="border-b border-border p-4">
             <h2 className="mb-3 text-lg font-bold">Platform overview</h2>
             {overviewLoading ? <p className="text-sm text-muted-foreground">Loading analytics…</p> : overviewError || !overview ? <p role="alert" className="text-sm text-destructive">Analytics could not be loaded.</p> : (
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -114,13 +117,12 @@ function AdminPage() {
                 ))}
               </div>
             )}
-          </section>
-          <PlatformSettingsPanel/>
-          <ModerationPanel />
-          <MessageReportsPanel/>
-          <ProfileReportsPanel/>
-          <ModerationAudit />
-          <AccountDeletionQueue />
+          </section>}
+          {section==="settings"&&<PlatformSettingsPanel/>}
+          {section==="moderation"&&<><ModerationPanel/><MessageReportsPanel/><ProfileReportsPanel/><ModerationAudit/></>}
+          {section==="support"&&<SupportTickets admin/>}
+          {section==="privacy"&&<AccountDeletionQueue/>}
+          {section==="users"&&<>
           <div className="border-b border-border p-4">
             <h2 className="mb-3 text-lg font-bold">User management</h2>
             <Input
@@ -179,7 +181,7 @@ function AdminPage() {
             <Button variant="outline" disabled={page === 0 || isLoading} onClick={() => setPage((p) => Math.max(0, p - 1))}>Previous</Button>
             <span className="text-sm text-muted-foreground">Page {page + 1}</span>
             <Button variant="outline" disabled={isLoading || usersError || (users?.length ?? 0) < pageSize} onClick={() => setPage((p) => p + 1)}>Next</Button>
-          </nav>
+          </nav></>}
         </>
       )}
     </AppShell>
