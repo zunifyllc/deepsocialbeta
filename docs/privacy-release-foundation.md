@@ -1,0 +1,5 @@
+# Privacy release foundation
+
+Separately releasable safeguards, independent of private-post and DM schema changes. Dynamic responses get no-store headers; feed viewer scopes are validated and refreshed in foreground; post/repost author payloads are restricted to public card fields; stale profile loads cannot display another account's profile; notification avatars use the existing resilient image component.
+
+Private accounts and private attachments remain disabled. Production Neon branch now has an empty private-media bucket with private access. No production storage credentials have been created or installed. PRs #53 and #54 remain draft. Existing UploadThing public files are unchanged. Storage credentials must be configured directly in provider dashboards, never committed or shared in chat. End-to-end signed-in tests and private-post media integration remain release gates.

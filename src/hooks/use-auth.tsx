@@ -1,5 +1,5 @@
 import { getCurrentProfile } from "@/lib/profiles.functions";
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, useRef, type ReactNode } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { authClient } from "@/lib/auth-client";
@@ -32,23 +32,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const user = (session?.user as AuthUser | undefined) ?? null;
   const userId = user?.id ?? null;
 
+  const currentUserId=useRef(userId);
+  currentUserId.current=userId;
+  const requestVersion=useRef(0);
   const loadProfile = useCallback(async () => {
+    const id=currentUserId.current;
+    if(!id)return;
+    const version=++requestVersion.current;
     setProfileLoading(true);
     try {
-      setProfile((await getCurrentProfile()) as unknown as Profile);
+      const result=await getCurrentProfile() as Profile;
+      if(version===requestVersion.current&&currentUserId.current===id&&result.id===id)setProfile(result);
     } catch {
-      setProfile(null);
+      if(version===requestVersion.current&&currentUserId.current===id)setProfile(null);
     } finally {
-      setProfileLoading(false);
+      if(version===requestVersion.current)setProfileLoading(false);
     }
   }, []);
 
   useEffect(() => {
+    ++requestVersion.current;
+    setProfile(null);
     if (userId) void loadProfile();
-    else setProfile(null);
+    else setProfileLoading(false);
   }, [userId, loadProfile]);
 
   const signOut = async () => {
+    ++requestVersion.current;
     await queryClient.cancelQueries();
     queryClient.clear();
     await authClient.signOut();
@@ -62,7 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, profile, isLoading: isPending || profileLoading, signOut, refreshProfile }}
+      value={{ user, profile:profile?.id===userId?profile:null, isLoading: isPending || profileLoading, signOut, refreshProfile }}
     >
       {children}
     </AuthContext.Provider>
