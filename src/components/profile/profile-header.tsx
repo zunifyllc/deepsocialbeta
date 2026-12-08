@@ -1,4 +1,4 @@
-import {isDeepSocialTeam} from "@/lib/platform-identity";
+import {platformIdentityLabel} from "@/lib/platform-identity";
 import { VerificationBadge } from "@/components/ui/verification-badge";
 import {ResilientImage} from "@/components/ui/resilient-image";
 import { useEffect, useState } from "react";
@@ -136,7 +136,7 @@ export function ProfileHeader({
             {profile.display_name ?? profile.username}
             <VerificationBadge profileId={profile.id} verified={profile.is_verified} className="ml-1"/>
           </h2>
-          {isDeepSocialTeam(profile.id,profile.is_verified) && <div className="mt-2"><VerificationBadge profileId={profile.id} verified={profile.is_verified} showLabel/></div>}
+          {platformIdentityLabel(profile.id,profile.is_verified) && <div className="mt-2"><VerificationBadge profileId={profile.id} verified={profile.is_verified} showLabel/></div>}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <p className="break-all text-muted-foreground">@{profile.username}</p>
             {profile.pronouns && (
