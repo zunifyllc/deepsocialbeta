@@ -1,3 +1,4 @@
+import { VerificationBadge } from "@/components/ui/verification-badge";
 import {ResilientImage} from "@/components/ui/resilient-image";
 import { SITE_URL } from "@/lib/site";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -136,7 +137,7 @@ function SearchPage() {
                         )}
                       </div>
                       <div className="min-w-0">
-                        <p className="truncate font-bold">{u.display_name ?? u.username}</p>
+                        <p className="truncate font-bold">{u.display_name ?? u.username}<VerificationBadge profileId={u.id} verified={u.is_verified} className="ml-1"/></p>
                         <p className="truncate text-sm text-muted-foreground">@{u.username}</p>
                       </div>
                     </Link>

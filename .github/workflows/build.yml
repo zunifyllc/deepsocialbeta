@@ -48,7 +48,7 @@ jobs:
         run: NITRO_PRESET=vercel bun run build
 
       - name: Resource threshold tests
-        run: bun test tests/resource-monitoring.test.ts tests/storage-resource.test.ts tests/resource-usage-graph.test.ts
+        run: bun test tests/resource-monitoring.test.ts tests/storage-resource.test.ts tests/resource-usage-graph.test.ts tests/platform-identity.test.ts
 
       - name: Typecheck
         run: bunx tsc --noEmit
