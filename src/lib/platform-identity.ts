@@ -19,3 +19,12 @@ export function platformIdentityLabel(profileId:string,verified:boolean|undefine
  if(isDeepSocialTeam(profileId,verified))return "DeepSocial Owner & Developer";
  return Object.hasOwn(OFFICIAL_LABELS,profileId)?OFFICIAL_LABELS[profileId]??null:null;
 }
+
+/** Stable editorial order for the official team, not a popularity ranking. */
+export const PINNED_PLATFORM_IDS = [
+ "8838657d-cae4-4bdd-9a39-31432497492e",
+ "a62e9045-5c1c-4950-aa84-0bedd63a0ed2",
+ "620c8c23-5acd-4163-bda6-5467c5a5208c",
+ "0c103887-61d1-4c2b-ade8-9746916e9b77",
+ "8c59dd82-6f4b-4d21-847f-200086f68795",
+] as const;

@@ -1,3 +1,4 @@
+import {PinnedPlatformAccounts} from "@/components/layout/pinned-platform-accounts";
 import {useFeedPages} from "@/hooks/use-feed-pages";
 import {FeedMore} from "@/components/posts/feed-more";
 import { Fragment } from "react";
@@ -57,6 +58,7 @@ function HomePage() {
         </div>
       </div>
 
+      <PinnedPlatformAccounts />
       <div id="compose" className="scroll-mt-20">
         <PostComposer onSuccess={() => queryClient.invalidateQueries({ queryKey: ["feed"] })} />
       </div>

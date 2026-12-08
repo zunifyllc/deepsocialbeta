@@ -1,3 +1,4 @@
+import {PINNED_PLATFORM_IDS} from "../platform-identity";
 // Neon-backed reads for search, notifications, messages, polls, lists,
 // analytics, privacy and admin. Shapes match the previous Supabase payloads.
 import { q, one, type Row } from "./core.server";
@@ -35,13 +36,14 @@ export async function findPeopleNeon(term:string,hidden:string[],viewer:string|n
       from public.profiles p
       where ${notHidden("p.id",2)}
         and ($1='' or p.username ilike $4 or p.display_name ilike $4 or p.bio ilike $4)
+        and ($1<>'' or not (p.is_verified and p.id=any($7::uuid[])))
         and ($1<>'' or ($3::uuid is null or (p.id<>$3::uuid and not exists(
           select 1 from follows f where f.follower_id=$3::uuid and f.following_id=p.id))))
       order by case when $1='' then 0 when lower(p.username)=lower($1) then 0
         when p.username ilike $5 then 1 when lower(p.display_name)=lower($1) then 2
         when p.display_name ilike $5 then 3 else 4 end,
         case when $1='' then p.created_at end desc, p.username,p.id limit 21 offset $6`,
-    [term,hidden,viewer,`%${escapeLike(term)}%`,`${escapeLike(term)}%`,page*20]
+    [term,hidden,viewer,`%${escapeLike(term)}%`,`${escapeLike(term)}%`,page*20,[...PINNED_PLATFORM_IDS]]
   );
 }
 
