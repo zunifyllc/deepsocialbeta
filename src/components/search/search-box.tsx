@@ -70,7 +70,7 @@ export function SearchBox({ initialQuery = "", defaultTab = "top" }: { initialQu
           }
           if (e.key === "Escape") setOpen(false);
         }}
-        className="rounded-full border-border bg-muted pl-10 text-foreground placeholder:text-muted-foreground focus-visible:ring-primary"
+        className="rounded-full ds-pill h-11 border-border bg-background pl-10 text-foreground placeholder:text-muted-foreground focus-visible:ring-primary"
       />
 
       {showDropdown && (

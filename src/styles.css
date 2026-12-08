@@ -127,3 +127,8 @@
   :is(section,article,form,fieldset).rounded-full { border-radius: 10px; }
   [data-testid="desktop-sidebar"] { scrollbar-width:none; }
 }
+
+/* Explicit pill treatment for the desktop navigation/search and composer actions. */
+@layer utilities {
+  :is(button,a,input).ds-pill { border-radius:9999px; }
+}

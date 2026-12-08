@@ -5,13 +5,13 @@ import { getTrendingHashtags } from "@/lib/trending.functions";
 export function TrendingPanel() {
   const { data: trends, isLoading } = useQuery({
     queryKey: ["trending-hashtags"],
-    queryFn: () => getTrendingHashtags({ data: { limit: 10 } }),
+    queryFn: () => getTrendingHashtags({ data: { limit: 5 } }),
     staleTime: 5 * 60 * 1000,
   });
 
   return (
-    <div className="rounded-2xl border border-border bg-muted/30 p-4">
-      <h2 className="mb-4 text-xl font-extrabold">Trending for you</h2>
+    <div className="rounded-2xl border border-border bg-background p-4">
+      <h2 className="mb-4 text-xl font-extrabold">What’s happening</h2>
 
       {isLoading && <p className="text-sm text-muted-foreground">Loading trends…</p>}
 
@@ -21,7 +21,7 @@ export function TrendingPanel() {
         </p>
       )}
 
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-4">
         {trends?.map((trend, index) => (
           <Link
             key={trend.hashtag}
@@ -37,6 +37,7 @@ export function TrendingPanel() {
           </Link>
         ))}
       </div>
+      <Link to="/explore" search={{hashtag:""}} className="mt-4 block text-sm text-primary hover:underline">Show more</Link>
     </div>
   );
 }

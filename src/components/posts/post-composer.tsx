@@ -36,7 +36,7 @@ interface MediaItem {
 
 export function PostComposer({
   parentPostId,
-  placeholder = "What is happening?!",
+  placeholder = "What’s happening?",
   buttonText = "Post",
   onSuccess,
 }: PostComposerProps) {
@@ -181,14 +181,14 @@ export function PostComposer({
           )}
         </div>
 
-        <div className="flex-1">
+        <div className="min-w-0 flex-1">
           <Textarea
             data-testid="post-composer-textarea"
             value={content}
             onChange={(e) => setContent(e.target.value)}
             placeholder={isDragging ? "Drop images or a video to attach" : placeholder}
-            rows={parentPostId ? 3 : 4}
-            className="min-h-[60px] resize-none border-0 bg-transparent text-xl placeholder:text-muted-foreground focus-visible:ring-0"
+            rows={parentPostId ? 3 : 2}
+            className="min-h-[52px] resize-none border-0 bg-transparent px-0 text-xl placeholder:text-muted-foreground focus-visible:ring-0"
           />
 
           {media.length > 0 && (
@@ -259,7 +259,7 @@ export function PostComposer({
             </p>
           )}
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 pt-2">
             <div className="flex flex-wrap items-center gap-1">
               <EmojiPicker disabled={isSubmitting} onChoose={emoji=>setContent(prev=>prev.length+emoji.length<=280?prev+emoji:prev)}/>
               <button type="button" aria-label="Upload GIF" title="Upload your own GIF, up to 5 MB" onClick={()=>gifInputRef.current?.click()} disabled={hasVideo||isUploading||isSubmitting||media.length>=MAX_MEDIA_PER_POST} className="rounded-md border border-primary px-1.5 py-1 text-xs font-bold text-primary hover:bg-primary/10 disabled:opacity-50">GIF</button>
@@ -324,7 +324,7 @@ export function PostComposer({
                 data-testid="post-composer-submit"
                 onClick={handleSubmit}
                 disabled={!canSubmit}
-                className="rounded-full bg-primary px-5 font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+                className="rounded-full ds-pill bg-primary px-5 font-bold text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
               >
                 {isSubmitting
                   ? scheduleIso && scheduleValid

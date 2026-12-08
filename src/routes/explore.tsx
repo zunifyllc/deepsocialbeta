@@ -1,4 +1,3 @@
-import {PinnedPlatformAccounts} from "@/components/layout/pinned-platform-accounts";
 import { Fragment } from "react";
 import { FeedAdsAfter } from "@/components/ads/feed-ads";
 import { SITE_URL } from "@/lib/site";
@@ -65,7 +64,6 @@ function ExplorePage() {
         <SearchBox />
       </div>
 
-      <PinnedPlatformAccounts />
       <div>
         {posts?.filter(post => !!post.author).map((post, index) => (
           <Fragment key={post.feedKey ?? post.id}>

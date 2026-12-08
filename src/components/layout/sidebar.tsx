@@ -15,7 +15,7 @@ const primary=[
  {icon:Bell,label:"Notifications",to:"/notifications"},
  {icon:Mail,label:"Messages",to:"/messages"},
 ] as const;
-const itemClass=(active:boolean)=>`flex min-h-10 shrink-0 items-center justify-center gap-3 rounded-lg px-3 py-2 text-[15px] transition-colors hover:bg-accent lg:justify-start ${active?"bg-accent font-semibold text-accent-foreground":"font-medium text-muted-foreground hover:text-foreground"}`;
+const itemClass=(active:boolean)=>`flex min-h-12 shrink-0 items-center justify-center gap-4 rounded-full ds-pill px-4 py-2 text-[19px] transition-colors hover:bg-accent lg:justify-start ${active?"font-bold text-foreground":"font-normal text-foreground"}`;
 export function Sidebar(){
  const {user,profile}=useAuth(),location=useLocation();
  const unread=useNavigationUnread();
@@ -23,7 +23,7 @@ export function Sidebar(){
  if(!user)return null;
  const path=location.pathname;
  const active=(to:string)=>path===to||path.startsWith(to+"/");
- return <div data-testid="desktop-sidebar" className="hidden h-full min-h-0 flex-col justify-between gap-2 overflow-y-auto overscroll-contain border-r border-border bg-background px-2 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex lg:px-3 lg:py-3">
+ return <div data-testid="desktop-sidebar" className="hidden h-full min-h-0 flex-col justify-between gap-2 overflow-y-auto overscroll-contain bg-background px-2 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:flex lg:px-3 lg:py-3">
  <nav aria-label="Primary navigation" className="flex shrink-0 flex-col gap-1">
  <Link to="/home" className="mb-1 flex items-center justify-center gap-3 rounded-lg p-2 transition-colors hover:bg-accent lg:justify-start" aria-label="DeepSocial home"><Waves className="h-8 w-8 shrink-0 text-primary"/><span className="hidden text-xl font-bold tracking-tight lg:inline truncate">{settings.display_name}</span></Link>
  {primary.map(item=>{
@@ -33,7 +33,7 @@ export function Sidebar(){
  })}
  {profile&&<Link to="/$username" params={{username:profile.username}} className={itemClass(active("/"+profile.username))} aria-label="Profile" title="Profile"><User className="h-6 w-6 shrink-0"/><span className="hidden lg:inline">Profile</span></Link>}
  <MoreMenu><button type="button" className={itemClass(isMoreRoute(path))} aria-label="More" title="More"><Ellipsis className="h-6 w-6 shrink-0"/><span className="hidden lg:inline">More</span></button></MoreMenu>
- <Button asChild className="mt-2 hidden h-10 w-full rounded-md text-base font-bold lg:flex"><Link to="/home" hash="compose">Post</Link></Button>
+ <Button asChild className="mt-3 hidden h-12 w-full ds-pill bg-foreground text-background hover:bg-foreground/90 text-base font-bold lg:flex"><Link to="/home" hash="compose">Post</Link></Button>
  <Button asChild size="icon" className="mx-auto mt-2 flex h-10 w-10 rounded-md lg:hidden"><Link to="/home" hash="compose" aria-label="Compose post"><Feather className="h-5 w-5"/></Link></Button>
  </nav>
  {profile&&<Link to="/$username" params={{username:profile.username}} className="flex shrink-0 items-center justify-center gap-2 rounded-lg p-2 transition-colors hover:bg-accent lg:justify-start" aria-label="Your profile">
