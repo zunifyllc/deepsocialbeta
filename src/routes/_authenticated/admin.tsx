@@ -1,6 +1,7 @@
 import {SupportTickets} from "@/components/support/support-tickets";
 import {useAuth} from "@/hooks/use-auth";
 import {ResilientImage} from "@/components/ui/resilient-image";
+import { ManagedPageAccountsPanel } from "@/components/admin/managed-page-accounts-panel";
 import { ResourceMonitoringPanel } from "@/components/admin/resource-monitoring-panel";
 import {PlatformSettingsPanel} from "@/components/admin/platform-settings-panel";
 import { useState } from "react";
@@ -45,7 +46,7 @@ function VerifiedTick() {
 
 function AdminPage() {
   const {user}=useAuth();
-  const [section,setSection]=useState<"overview"|"users"|"moderation"|"settings"|"support"|"privacy"|"resources">("overview");
+  const [section,setSection]=useState<"overview"|"users"|"moderation"|"settings"|"support"|"privacy"|"resources"|"managed-pages">("overview");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(0);
   const pageSize = 25;
@@ -101,7 +102,7 @@ function AdminPage() {
         <p className="p-6 text-muted-foreground">You don’t have access to this page.</p>
       ) : (
         <>
-          <nav aria-label="Admin sections" className="flex flex-wrap gap-2 border-b border-border p-3">{(["overview","users","moderation","settings","support","privacy","resources"] as const).map(s=><Button key={s} size="sm" variant={section===s?"default":"outline"} aria-pressed={section===s} onClick={()=>setSection(s)}>{s==="privacy"?"Account deletion":s.charAt(0).toUpperCase()+s.slice(1)}</Button>)}</nav>
+          <nav aria-label="Admin sections" className="flex flex-wrap gap-2 border-b border-border p-3">{(["overview","users","moderation","settings","support","privacy","resources","managed-pages"] as const).map(s=><Button key={s} size="sm" variant={section===s?"default":"outline"} aria-pressed={section===s} onClick={()=>setSection(s)}>{s==="privacy"?"Account deletion":s==="managed-pages"?"Managed pages":s.charAt(0).toUpperCase()+s.slice(1)}</Button>)}</nav>
           {section==="overview"&&<section aria-label="Platform analytics" className="border-b border-border p-4">
             <h2 className="mb-3 text-lg font-bold">Platform overview</h2>
             {overviewLoading ? <p className="text-sm text-muted-foreground">Loading analytics…</p> : overviewError || !overview ? <p role="alert" className="text-sm text-destructive">Analytics could not be loaded.</p> : (
@@ -121,6 +122,7 @@ function AdminPage() {
           </section>}
           {section==="settings"&&<PlatformSettingsPanel/>}
           {section==="resources"&&<ResourceMonitoringPanel/>}
+          {section==="managed-pages"&&<ManagedPageAccountsPanel/>}
           {section==="moderation"&&<><ModerationPanel/><MessageReportsPanel/><ProfileReportsPanel/><ModerationAudit/></>}
           {section==="support"&&<SupportTickets admin/>}
           {section==="privacy"&&<AccountDeletionQueue/>}
