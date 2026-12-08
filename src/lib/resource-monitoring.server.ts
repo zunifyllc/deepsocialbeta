@@ -31,7 +31,7 @@ async function json(url: string, init: RequestInit): Promise<unknown> {
   return response.json();
 }
 
-export async function inspectResource(kind: ResourceKind, slot: number): Promise<ResourceReading> {
+export async function inspectResource(kind: ResourceKind, slot: number, providerOnly = false): Promise<ResourceReading> {
   const reading: ResourceReading = {
     status: "unknown", checkedAt: new Date().toISOString(), usedBytes: null, limitBytes: null,
     appBytes: null, databaseBytes: null, schemaMissing: [], connected: false, note: "Not configured",
@@ -54,6 +54,7 @@ export async function inspectResource(kind: ResourceKind, slot: number): Promise
     } else {
       const url = new URL(secret);
       if (!["postgresql:", "postgres:"].includes(url.protocol) || !url.hostname.endsWith(".neon.tech")) throw new Error("Invalid Neon URL");
+      if (!providerOnly) {
       const sql = neon(secret);
       const rows = await sql.query("select pg_database_size(current_database())::text as bytes, array(select tablename::text from pg_tables where schemaname = 'public') as tables", [], { fetchOptions: { signal: AbortSignal.timeout(8000) } });
       const row = rows[0];
@@ -65,6 +66,9 @@ export async function inspectResource(kind: ResourceKind, slot: number): Promise
       const tables = row["tables"] as unknown[];
       reading.schemaMissing = NEON_EXPECTED_TABLES.filter((name) => !tables.includes(name));
       reading.note = "SQL database size measured. Provider branch quota unknown until project and branch IDs and API key are configured.";
+      } else {
+        reading.note = "Provider-only standby check; SQL connectivity and schema were not checked.";
+      }
       const key = process.env["NEON_API_KEY"];
       const project = process.env["NEON_PROJECT_ID_" + suffix(slot)];
       const branch = process.env["NEON_BRANCH_ID_" + suffix(slot)];
@@ -78,9 +82,9 @@ export async function inspectResource(kind: ResourceKind, slot: number): Promise
           if (bb.project_id !== project) throw new Error("Branch mismatch");
           reading.usedBytes = bb.logical_size;
           reading.limitBytes = pp.branch_logical_size_limit_bytes;
-          reading.note = "Provider branch logical size and limit. Organization-wide quotas are separate and must be verified before any expansion.";
+          reading.note = "Provider branch logical size and limit. Organization-wide quotas are separate." + (providerOnly ? " SQL connectivity and schema not checked." : "");
         } catch {
-          reading.note = "SQL reachable; provider quota check unavailable. No capacity recommendation can be verified.";
+          reading.note = (providerOnly ? "Standby provider quota check unavailable." : "SQL reachable; provider quota check unavailable.") + " No capacity recommendation can be verified.";
         }
       }
     }
@@ -118,4 +122,16 @@ export async function getResourceHistory(kind: ResourceKind, slot: number): Prom
   } catch {
     return { available:false, readings:[] };
   }
+}
+
+/** All graphs from a single bounded control-database query. No provider calls. */
+export async function getAllResourceHistory(kind: ResourceKind): Promise<{available:boolean;slots:{slot:number;readings:ResourceReading[]}[]}> {
+  try {
+    const { q } = await import("./neon/core.server");
+    const rows = await q<{slot:number;reading:ResourceReading}>(`select slot,reading from (
+      select slot,reading,bucket,row_number() over(partition by slot order by bucket desc) as rn
+      from public.resource_usage_snapshots where kind=$1
+    ) ranked where rn<=30 order by slot,bucket desc`,[kind]);
+    return {available:true,slots:Array.from({length:21},(_,i)=>({slot:i+1,readings:rows.filter(r=>r.slot===i+1).map(r=>r.reading)}))};
+  } catch { return {available:false,slots:[]}; }
 }
