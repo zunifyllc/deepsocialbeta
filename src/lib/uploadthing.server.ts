@@ -3,6 +3,7 @@
 import { createUploadthing, UploadThingError, UTApi } from "uploadthing/server";
 import type { FileRouter } from "uploadthing/server";
 import { validatePostVideo } from "./video-rules";
+import { getStorageCredential } from "./storage-resource.server";
 
 const f = createUploadthing();
 
@@ -25,7 +26,7 @@ function createImageUploader(purpose: UploadPurpose) {
       const { getSessionUserId } = await import("./auth.server");
       const userId = await getSessionUserId(req.headers);
       if (!userId) throw new UploadThingError("Unauthorized");
-      return { userId };
+      return { userId, storageSlot: 1, storageAppId: getStorageCredential(1).appId };
     })
     .onUploadComplete(async ({ metadata, file }) => {
       // Register ownership ONLY from UploadThing's server-side callback, not
@@ -33,10 +34,10 @@ function createImageUploader(purpose: UploadPurpose) {
       // uploads and avoids trusting arbitrary client-provided metadata.
       const { q } = await import("./neon/core.server");
       await q(
-        `insert into public.media_assets (file_key, owner_id, public_url, purpose)
-         values ($1, $2::uuid, $3, $4)
+        `insert into public.media_assets (file_key, owner_id, public_url, purpose, storage_slot, storage_app_id)
+         values ($1, $2::uuid, $3, $4, $5, $6)
          on conflict (file_key) do nothing`,
-        [file.key, metadata.userId, file.ufsUrl, purpose],
+        [file.key, metadata.userId, file.ufsUrl, purpose, metadata.storageSlot ?? 1, metadata.storageAppId ?? getStorageCredential(1).appId],
       );
       return { url: file.ufsUrl };
     });
@@ -53,12 +54,12 @@ const postVideo = f({video:{maxFileSize:"32MB",maxFileCount:1}}, {awaitServerDat
    // Bound upload authorizations as well as publish requests using the post quota.
    try {await (await import("./neon/safety.server")).consumeSocialQuota(userId,"post");}
    catch {throw new UploadThingError("Video upload unavailable. Try again later.");}
-   return {userId};
+   return {userId, storageSlot: 1, storageAppId: getStorageCredential(1).appId};
  })
  .onUploadComplete(async({metadata,file})=>{
    const {q}=await import("./neon/core.server");
-   await q(`insert into public.media_assets(file_key,owner_id,public_url,purpose,media_kind)
-     values($1,$2::uuid,$3,'media','video') on conflict(file_key) do nothing`,[file.key,metadata.userId,file.ufsUrl]);
+   await q(`insert into public.media_assets(file_key,owner_id,public_url,purpose,media_kind,storage_slot,storage_app_id)
+     values($1,$2::uuid,$3,'media','video',$4,$5) on conflict(file_key) do nothing`,[file.key,metadata.userId,file.ufsUrl,metadata.storageSlot ?? 1,metadata.storageAppId ?? getStorageCredential(1).appId]);
    return {url:file.ufsUrl};
  });
 
@@ -71,9 +72,6 @@ export const uploadRouter = {
 
 export type UploadRouter = typeof uploadRouter;
 
-export function getUploadThingApi() {
-  if (!process.env["UPLOADTHING_TOKEN"]) {
-    throw new Error("UploadThing is not configured");
-  }
-  return new UTApi();
+export function getUploadThingApi(slot = 1, expectedAppId?: string | null) {
+  return new UTApi({ token: getStorageCredential(slot, expectedAppId).token });
 }

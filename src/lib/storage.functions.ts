@@ -99,8 +99,8 @@ export const deleteOwnUploadThingMedia = createServerFn({ method: "POST" })
       import("./neon/core.server"),
       import("./uploadthing.server"),
     ]);
-    const asset = await one<{ file_key: string }>(
-      `select file_key from public.media_assets
+    const asset = await one<{ file_key: string; storage_slot: number; storage_app_id: string | null }>(
+      `select file_key, storage_slot, storage_app_id from public.media_assets
        where owner_id = $1::uuid and public_url = $2`,
       [context.userId, data.url],
     );
@@ -116,7 +116,7 @@ export const deleteOwnUploadThingMedia = createServerFn({ method: "POST" })
     if (referenced?.in_use) {
       throw new Error("Media already attached to a post or profile");
     }
-    const deleted = await getUploadThingApi().deleteFiles(asset.file_key);
+    const deleted = await getUploadThingApi(asset.storage_slot, asset.storage_app_id).deleteFiles(asset.file_key);
     if (!deleted.success) throw new Error("Could not delete uploaded file");
     await q(
       `delete from public.media_assets where owner_id = $1::uuid and file_key = $2`,
