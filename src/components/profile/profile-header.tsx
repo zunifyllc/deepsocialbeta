@@ -48,6 +48,8 @@ export function ProfileHeader({
 }: ProfileHeaderProps) {
   const { user } = useAuth();
   const isOwner = user?.id === profile.id;
+  const managedPage = !profile.is_verified && (profile.display_name??"").endsWith(" (Unofficial)") && (profile.bio??"").includes("Run by DeepSocial; not affiliated");
+  const profileName = managedPage ? (profile.display_name??profile.username).replace(/ \(Unofficial\)$/, "") : profile.display_name??profile.username;
   const [followList,setFollowList]=useState<FollowListKind|null>(null);
   useEffect(()=>setFollowList(null),[profile.id]);
 
@@ -68,7 +70,8 @@ export function ProfileHeader({
           <ArrowLeft className="h-5 w-5" />
         </Link>
         <div>
-          <h1 className="text-xl font-bold leading-tight">{profile.display_name ?? profile.username}</h1>
+          <h1 className="text-xl font-bold leading-tight">{profileName}</h1>
+          {managedPage && <span className="text-xs font-semibold text-muted-foreground">Independent page · Managed by DeepSocial</span>}
           <p className="text-sm text-muted-foreground">@{profile.username}</p>
         </div>
       </div>
@@ -131,13 +134,14 @@ export function ProfileHeader({
 
         <div data-testid="profile-name" className="mt-4 min-w-0">
           <h2 className="break-words text-xl font-bold leading-tight sm:text-2xl">
-            {profile.display_name ?? profile.username}
+            {profileName}
             {profile.is_verified && (
               <svg className="ml-1 inline h-5 w-5 text-primary" fill="currentColor" viewBox="0 0 24 24">
                 <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
               </svg>
             )}
           </h2>
+          {managedPage && <p className="mt-1 text-xs font-semibold text-muted-foreground">Independent page · Managed by DeepSocial</p>}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <p className="break-all text-muted-foreground">@{profile.username}</p>
             {profile.pronouns && (
