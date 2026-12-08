@@ -1,6 +1,6 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
-import {isDeepSocialTeam,platformIdentityLabel} from "../src/lib/platform-identity";
+import {isDeepSocialTeam,platformIdentityLabel,PINNED_PLATFORM_IDS} from "../src/lib/platform-identity";
 test("both designated verified profiles receive team identity",()=>{
  assert.equal(isDeepSocialTeam("0c103887-61d1-4c2b-ade8-9746916e9b77",true),true);
  assert.equal(isDeepSocialTeam("8c59dd82-6f4b-4d21-847f-200086f68795",true),true);
@@ -18,4 +18,11 @@ test("only designated verified platform accounts have green identity",()=>{
  assert.equal(platformIdentityLabel("620c8c23-5acd-4163-bda6-5467c5a5208c",false),null);
  assert.equal(platformIdentityLabel("toString",true),null);
  assert.equal(platformIdentityLabel("edf5d867-ef0c-4835-9cd6-54088452b143",true),null);
+});
+
+test("pinned platform accounts are exactly five distinct verified identities in fixed order",()=>{
+ assert.equal(PINNED_PLATFORM_IDS.length,5);
+ assert.equal(new Set(PINNED_PLATFORM_IDS).size,5);
+ assert.deepEqual(PINNED_PLATFORM_IDS.map(id=>platformIdentityLabel(id,true)),["Official DeepSocial","Official DeepSocial Support","Official Zunify LLC","DeepSocial Owner & Developer","DeepSocial Owner & Developer"]);
+ assert.ok(PINNED_PLATFORM_IDS.every(id=>platformIdentityLabel(id,false)===null));
 });
