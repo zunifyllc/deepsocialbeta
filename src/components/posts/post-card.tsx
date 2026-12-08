@@ -1,3 +1,4 @@
+import { VerificationBadge } from "@/components/ui/verification-badge";
 import {PostReactions} from "./post-reactions";
 import {ResilientImage} from "@/components/ui/resilient-image";
 import { useState } from "react";
@@ -135,11 +136,7 @@ export function PostCard({
             >
               {post.author.display_name ?? post.author.username}
             </Link>
-            {post.author.is_verified && (
-              <svg className="h-4 w-4 flex-shrink-0 text-primary" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
-              </svg>
-            )}
+            <VerificationBadge profileId={post.author.id} verified={post.author.is_verified}/>
             <span className="truncate text-sm text-muted-foreground">@{post.author.username}</span>
             <span className="text-muted-foreground">·</span>
             <Link

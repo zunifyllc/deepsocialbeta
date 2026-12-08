@@ -1,3 +1,4 @@
+import { VerificationBadge } from "@/components/ui/verification-badge";
 import {SupportTickets} from "@/components/support/support-tickets";
 import {useAuth} from "@/hooks/use-auth";
 import {ResilientImage} from "@/components/ui/resilient-image";
@@ -34,14 +35,6 @@ export const Route = createFileRoute("/_authenticated/admin")({
   }),
   component: AdminPage,
 });
-
-function VerifiedTick() {
-  return (
-    <svg className="h-4 w-4 flex-shrink-0 text-primary" fill="currentColor" viewBox="0 0 24 24">
-      <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
-    </svg>
-  );
-}
 
 function AdminPage() {
   const {user}=useAuth();
@@ -161,7 +154,7 @@ function AdminPage() {
                       className="flex items-center gap-1 font-bold hover:underline"
                     >
                       <span className="truncate">{u.display_name ?? u.username}</span>
-                      {u.is_verified && <VerifiedTick />}
+                      <VerificationBadge profileId={u.id} verified={u.is_verified}/>
                     </Link>
                     <p className="truncate text-sm text-muted-foreground">@{u.username}</p>
                     {u.social_suspended && <p className="text-xs text-destructive">Social activity suspended</p>}

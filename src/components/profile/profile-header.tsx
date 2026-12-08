@@ -1,3 +1,5 @@
+import {isDeepSocialTeam} from "@/lib/platform-identity";
+import { VerificationBadge } from "@/components/ui/verification-badge";
 import {ResilientImage} from "@/components/ui/resilient-image";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
@@ -132,12 +134,9 @@ export function ProfileHeader({
         <div data-testid="profile-name" className="mt-4 min-w-0">
           <h2 className="break-words text-xl font-bold leading-tight sm:text-2xl">
             {profile.display_name ?? profile.username}
-            {profile.is_verified && (
-              <svg className="ml-1 inline h-5 w-5 text-primary" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" />
-              </svg>
-            )}
+            <VerificationBadge profileId={profile.id} verified={profile.is_verified} className="ml-1"/>
           </h2>
+          {isDeepSocialTeam(profile.id,profile.is_verified) && <div className="mt-2"><VerificationBadge profileId={profile.id} verified={profile.is_verified} showLabel/></div>}
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <p className="break-all text-muted-foreground">@{profile.username}</p>
             {profile.pronouns && (

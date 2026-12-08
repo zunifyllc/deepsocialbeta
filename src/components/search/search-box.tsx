@@ -1,3 +1,4 @@
+import { VerificationBadge } from "@/components/ui/verification-badge";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Search, Loader2 } from "lucide-react";
@@ -108,7 +109,7 @@ export function SearchBox({ initialQuery = "", defaultTab = "top" }: { initialQu
                     )}
                   </div>
                   <div className="min-w-0">
-                    <p className="truncate font-bold">{u.display_name ?? u.username}</p>
+                    <p className="truncate font-bold">{u.display_name ?? u.username}<VerificationBadge profileId={u.id} verified={u.is_verified} className="ml-1"/></p>
                     <p className="truncate text-sm text-muted-foreground">@{u.username}</p>
                   </div>
                 </Link>
