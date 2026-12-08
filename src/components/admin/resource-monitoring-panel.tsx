@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Button } from "@/components/ui/button";
-import { checkResourceSlot, getResourceSlots, getResourceUsageHistory } from "@/lib/resource-monitoring.functions";
+import { activateStorageSlot, checkResourceSlot, getResourceSlots, getResourceUsageHistory, getStorageSwitchState } from "@/lib/resource-monitoring.functions";
 import type { ResourceKind, ResourceReading } from "@/lib/resource-monitoring.types";
 
 const size = (value: number | null) => value === null ? "Unknown" : (value / 1048576).toFixed(1) + " MiB";
@@ -13,6 +13,14 @@ export function ResourceMonitoringPanel() {
   const queryClient = useQueryClient();
   const loadHistory = useServerFn(getResourceUsageHistory);
   const list = useServerFn(getResourceSlots);
+  const fetchSwitch = useServerFn(getStorageSwitchState);
+  const activate = useServerFn(activateStorageSlot);
+  const [confirmation, setConfirmation] = useState("");
+  const switchState = useQuery({queryKey:["storage-switch-state"],queryFn:()=>fetchSwitch({}),enabled:kind==="storage",retry:false});
+  const switchMutation = useMutation({
+    mutationFn: (data:{slot:number;version:number;confirmation:"SWITCH STORAGE"})=>activate({data}),
+    onSuccess:()=>{setConfirmation("");void queryClient.invalidateQueries({queryKey:["storage-switch-state"]});void queryClient.invalidateQueries({queryKey:["resource-inventory"]});},
+  });
   const inspect = useServerFn(checkResourceSlot);
   const inventory = useQuery({ queryKey: ["resource-inventory"], queryFn: () => list({}), staleTime: 60_000 });
   const selected = inventory.data?.slots.find((r) => r.kind === kind && r.slot === slot);
@@ -42,7 +50,7 @@ export function ResourceMonitoringPanel() {
   return (
     <section className="space-y-4 p-4" aria-label="Resource monitoring">
       <h2 className="text-lg font-bold">Resource management</h2>
-      <p className="text-sm text-muted-foreground">21 database and 21 storage slots. Existing traffic stays on DB-01 and ST-01. Monitoring only: switching is locked until resource-aware routing and historical data access are verified.</p>
+      <p className="text-sm text-muted-foreground">21 database and 21 storage slots. DB-01 remains active. Storage switching is a preview-only test feature until real multi-app uploads and quota safeguards are verified.</p>
       {inventory.isError && <p role="alert" className="text-destructive">Resource inventory could not be loaded.</p>}
       {inventory.isLoading && <p>Loading resource inventory…</p>}
       {inventory.data && <>
@@ -59,7 +67,7 @@ export function ResourceMonitoringPanel() {
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {inventory.data.slots.filter((r) => r.kind === kind).map((r) => <button type="button" key={r.slot} aria-pressed={r.slot === slot} onClick={() => setSlot(r.slot)} className={"rounded-lg border p-2 text-left text-sm " + (r.slot === slot ? "border-primary" : "")}>
             <strong>{prefix}-{String(r.slot).padStart(2, "0")}</strong>
-            <span className="block text-xs text-muted-foreground">{!r.configured ? "Not configured" : r.active ? "Primary · unverified" : "Configured · standby"}</span>
+            <span className="block text-xs text-muted-foreground">{!r.configured ? "Not configured" : r.active ? "Active · check usage" : "Configured · standby"}</span>
           </button>)}
         </div>
         <div className="space-y-3 rounded-xl border p-3">
@@ -79,6 +87,17 @@ export function ResourceMonitoringPanel() {
             {m.schemaMissing.length > 0 && <p role="alert">Missing baseline tables: {m.schemaMissing.join(", ")}</p>}
             <p>{m.note}</p>
             <p className="text-muted-foreground">Checked: {new Date(m.checkedAt).toLocaleString()}</p>
+          </div>}
+          {kind==="storage" && <div className="space-y-2 rounded-lg border p-3">
+            <h4 className="font-semibold">Manual storage activation</h4>
+            <p className="text-sm">Active slot: {switchState.data ? "ST-"+String(switchState.data.activeSlot).padStart(2,"0") : "Unknown"}</p>
+            {switchState.data?.canSwitch ? <>
+              <p className="text-xs">Preview only. New uploads use the selected slot; old files and pending callbacks retain their original slot. Type SWITCH STORAGE to confirm.</p>
+              <input aria-label="Switch confirmation" className="w-full rounded border bg-background p-2" value={confirmation} onChange={e=>setConfirmation(e.target.value)}/>
+              <Button disabled={!selected?.configured || selected.active || confirmation!=="SWITCH STORAGE" || switchMutation.isPending} onClick={()=>switchMutation.mutate({slot,version:switchState.data.version,confirmation:"SWITCH STORAGE"})}>Activate selected storage</Button>
+              {switchMutation.isError && <p role="alert" className="text-destructive text-sm">Activation rejected. Check resource health, app identity, quota and current state.</p>}
+            </> : <p className="text-sm text-muted-foreground">Activation locked. Preview safety flag, owner authorization and verified provider configuration are required.</p>}
+            {switchState.data?.history.map(h=><p key={h.version} className="text-xs">ST-{String(h.from_slot).padStart(2,"0")} → ST-{String(h.to_slot).padStart(2,"0")} · {new Date(h.switched_at).toLocaleString()}</p>)}
           </div>}
           <h4 className="font-semibold">Usage history (latest 30 daily snapshots)</h4>
           {history.isError || history.data?.available === false ? <p className="text-sm text-muted-foreground">History unavailable; monitoring migration may be required.</p> : history.isLoading ? <p className="text-sm">Loading history…</p> : !history.data?.readings.length ? <p className="text-sm text-muted-foreground">No saved checks yet.</p> : <ul className="divide-y text-xs">{history.data.readings.map(r => <li key={r.checkedAt} className="flex flex-wrap justify-between gap-2 py-2"><span>{new Date(r.checkedAt).toLocaleString()}</span><span>{size(r.usedBytes)} / {size(r.limitBytes)} · {r.status.replaceAll("-", " ")}</span></li>)}</ul>}

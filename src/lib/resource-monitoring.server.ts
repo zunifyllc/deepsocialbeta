@@ -9,11 +9,13 @@ function credential(kind: ResourceKind, slot: number): string | undefined {
   return slot === 1 ? process.env["UPLOADTHING_TOKEN"] : process.env["UPLOADTHING_TOKEN_" + suffix(slot)];
 }
 
-export function listResourceSlots(): { slots: ResourceSlot[]; authConfigured: boolean } {
+export async function listResourceSlots(): Promise<{ slots: ResourceSlot[]; authConfigured: boolean }> {
+  const { getActiveStorageSlot } = await import("./storage-routing.server");
+  const activeStorageSlot = await getActiveStorageSlot();
   const slots: ResourceSlot[] = [];
   for (const kind of ["database", "storage"] as const) {
     for (let slot = 1; slot <= 21; slot++) {
-      slots.push({ kind, slot, configured: Boolean(credential(kind, slot)), active: slot === 1 });
+      slots.push({ kind, slot, configured: Boolean(credential(kind, slot)), active: slot === (kind === "storage" ? activeStorageSlot : 1) });
     }
   }
   return { slots, authConfigured: Boolean(process.env["NEON_AUTH_BASE_URL"] && process.env["NEON_AUTH_COOKIE_SECRET"]) };

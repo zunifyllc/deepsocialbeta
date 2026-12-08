@@ -15,13 +15,14 @@ async function run(request: Request): Promise<Response> {
   try {
     const monitoring = await import("@/lib/resource-monitoring.server");
     const results = await Promise.all((["database","storage"] as const).map(async kind => {
-      const inventory = monitoring.listResourceSlots();
-      if (!inventory.slots.some(r => r.kind === kind && r.slot === 1 && r.configured)) return { kind, saved: false, status: "not-configured" };
-      const history = await monitoring.getResourceHistory(kind, 1);
+      const inventory = await monitoring.listResourceSlots();
+      const slot = inventory.slots.find(r => r.kind === kind && r.active)?.slot ?? 1;
+      if (!inventory.slots.some(r => r.kind === kind && r.slot === slot && r.configured)) return { kind, saved: false, status: "not-configured" };
+      const history = await monitoring.getResourceHistory(kind, slot);
       const last = history.readings[0];
       if (last && last.checkedAt.slice(0,10) === new Date().toISOString().slice(0,10) && last.status !== "error" && last.status !== "unknown") return { kind, saved: true, status: last.status };
-      const reading = await monitoring.inspectResource(kind, 1);
-      const saved = await monitoring.recordResourceReading(kind, 1, reading);
+      const reading = await monitoring.inspectResource(kind, slot);
+      const saved = await monitoring.recordResourceReading(kind, slot, reading);
       return { kind, saved, status: reading.status };
     }));
     const ok = results.every(r => r.saved && r.status !== "error" && r.status !== "unknown");
