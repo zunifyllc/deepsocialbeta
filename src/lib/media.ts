@@ -4,7 +4,7 @@ import type { UploadRouter } from "./uploadthing.server";
 import { isPostVideoType, validatePostVideo } from "./video-rules";
 import { deleteOwnMedia, deleteOwnUploadThingMedia, signMediaUrls } from "./storage.functions";
 
-const { uploadFiles } = genUploader<UploadRouter>();
+import { getUploadStorageSlot } from "./resource-monitoring.functions";
 
 export const MEDIA_BUCKET = "media";
 export const MAX_MEDIA_PER_POST = 4;
@@ -33,6 +33,8 @@ export async function uploadMediaFile(
   if (problem) throw new Error(problem);
 
   const endpoint = purpose === "avatars" ? "avatarImage" : purpose === "banners" ? "bannerImage" : video ? "postVideo" : "postImage";
+  const slot = await getUploadStorageSlot({});
+  const { uploadFiles } = genUploader<UploadRouter>({ url: slot === 1 ? "/api/uploadthing" : "/api/storage-upload/" + slot });
   const uploaded = await uploadFiles(endpoint, { files: [file] });
   const url = uploaded[0]?.serverData?.url ?? uploaded[0]?.url;
   if (!url) throw new Error("UploadThing did not return a file URL");
