@@ -1,14 +1,6 @@
-# OnClickA feed banners
-Main script https://js.onclckmn.com/static/onclicka.js with data-admpid 475305.
-300x100 spot 6156466 every 5 posts. Provisionally 300x250 spot 6156465 every 10 posts; actual configured size still needs publisher confirmation. Both at common multiples. Home and Explore only. The existing isolated iframe integration loads live only on the canonical domain. No preview impressions; no forced redirects. Confirm actual fill and script compatibility with publisher.
+# OnClickA banner integration (updated publisher)
+Publisher ID 475661; 300x250 spot 6156644 in desktop sidebar and every 10 rendered posts; 300x100 spot 6156645 every 5 rendered posts. Both intervals coincide at multiples of ten. Existing admin settings and opt-outs remain effective.
 
-Desktop right-sidebar rectangle above trends uses the same provisional 6156465 spot (300×250). Confirm OnClickA permits reuse across placements or supply a dedicated sidebar spot; no fill is guaranteed. The slot is mounted only at viewport widths >=1280, canonical production origin, enabled rectangle ads and accepted ad consent. Existing feed cadence and sandbox isolation are unchanged.
+Use the vendor's documented React banner loader (https://onclicka.com/help/publishers/banner-how-to-integrate-the-code), with data-onclicka-banner and the data-banner-id container, plus explicit onclickaMini readiness and goId initialization. This is intentionally the documented non-obfuscated banner-specific loader rather than the supplied general obfuscated rotating-domain bootstrap; it assumes the new publisher ID is also the banner ADCODE-ID. Verify that assumption with the publisher if needed.
 
-
-Troubleshooting update: show equally prominent accept/decline buttons above the page content when no advertising preference is recorded. Load real static HTML documents rather than srcdoc, with the supplied script in the head and the banner slot in the body before initialization. The desktop sidebar is available from 1024px. Keep the opaque-origin iframe sandbox, no forced navigation, no ad-blocker bypass. OnClickA may require its own supported iframe URL if the isolated document is incompatible; publisher fill and permission to reuse a spot are not verified.
-
-
-Operator-requested default banner display: no mandatory advertising prompt. Both placements load on eligible production pages unless the visitor has explicitly disabled advertising. Existing disabled choices, administrative settings, sandbox isolation and no-preview rules remain in force. Operator reports consulting OnClickA; no independently verified cookieless mode or actual network fill is claimed.
-
-
-Loader correction: use a production-only framed HTML response at `/api/public/ads/300x100` or `/api/public/ads/300x250`. The provider script is a parser-inserted deferred script in the head, so its initialization executes before DOMContentLoaded and the container already exists. The response is sandboxed and frame-ancestor restricted, without same-origin privilege. Existing preferences remain in force. Actual network fill is not asserted by unit tests; a publisher-approved iframe URL may still be required if the provider does not support opaque-origin frames.
+Ad HTML remains isolated in production-only sandboxed frames at /api/public/ads/300x100 and /api/public/ads/300x250. Old static banner documents are retired. No automated ad impressions or clicks. Tests simulate the documented initialization, not network fill. Provider support for sandboxed HTML and actual ad fill remain unverified.
