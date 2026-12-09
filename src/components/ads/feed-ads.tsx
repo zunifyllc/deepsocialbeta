@@ -16,7 +16,7 @@ function validSpot(value:unknown):string|null {
 
 // Use a real document URL rather than an about:srcdoc document. Keep the
 // provider's code isolated from sessions, application storage and the app DOM.
-const bannerUrl=(size:FeedAdSize)=>size==="small"?"/ads/onclicka-300x100.html":"/ads/onclicka-300x250.html";
+const bannerUrl=(size:FeedAdSize)=>size==="small"?"/api/public/ads/300x100":"/api/public/ads/300x250";
 
 function OnClickABanner({size,position}:{size:FeedAdSize;position:number}) {
  const config=configs[size];
@@ -31,7 +31,7 @@ function OnClickABanner({size,position}:{size:FeedAdSize;position:number}) {
  return <aside aria-label="Advertisement" data-testid={`feed-ad-${size}-${position}`} className="flex flex-col items-center border-b border-border py-3">
    <span className="mb-1 text-[10px] uppercase tracking-wide text-muted-foreground">Advertisement</span>
    {live && <iframe title={`OnClickA ${config.width} × ${config.height} advertisement`} src={bannerUrl(size)}
-      width={config.width} height={config.height} loading="eager" referrerPolicy="strict-origin-when-cross-origin"
+      width={config.width} height={config.height} loading="lazy" referrerPolicy="origin"
       sandbox="allow-scripts allow-popups allow-forms"
       className="block max-w-full border-0" style={{width:config.width,height:config.height}} />}
  </aside>;
@@ -65,7 +65,7 @@ export function SidebarOnClickAAd(){
  return <aside aria-label="Advertisement" data-testid="sidebar-onclicka-ad" className="flex w-full flex-col items-center overflow-hidden rounded-2xl border border-border bg-background px-2 py-2">
    <span className="mb-1 text-[10px] uppercase tracking-wide text-muted-foreground">Advertisement</span>
    <iframe title="OnClickA sidebar 300 × 250 advertisement" src={bannerUrl("rectangle")} width={300} height={250}
-     loading="lazy" referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-popups allow-forms"
+     loading="eager" referrerPolicy="origin" sandbox="allow-scripts allow-popups allow-forms"
      className="block max-w-full border-0" style={{width:300,height:250}}/>
  </aside>;
 }

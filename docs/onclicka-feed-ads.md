@@ -9,3 +9,6 @@ Troubleshooting update: show equally prominent accept/decline buttons above the 
 
 
 Operator-requested default banner display: no mandatory advertising prompt. Both placements load on eligible production pages unless the visitor has explicitly disabled advertising. Existing disabled choices, administrative settings, sandbox isolation and no-preview rules remain in force. Operator reports consulting OnClickA; no independently verified cookieless mode or actual network fill is claimed.
+
+
+Loader correction: use a production-only framed HTML response at `/api/public/ads/300x100` or `/api/public/ads/300x250`. The provider script is a parser-inserted deferred script in the head, so its initialization executes before DOMContentLoaded and the container already exists. The response is sandboxed and frame-ancestor restricted, without same-origin privilege. Existing preferences remain in force. Actual network fill is not asserted by unit tests; a publisher-approved iframe URL may still be required if the provider does not support opaque-origin frames.
