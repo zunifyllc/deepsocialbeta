@@ -3,11 +3,12 @@ import {usePlatformSettings} from "@/hooks/use-platform-settings";
 import { type FeedAdSize } from "@/lib/feed-ad-plan";
 import { SITE_URL } from "@/lib/site";
 import { useAdConsent } from "@/lib/ad-consent";
+import { ONCLICKA_BANNERS } from "@/lib/onclicka-banner-document";
 
-// Publisher-supplied 300x100 small spot and provisional 300x250 rectangle spot.
+// Share the confirmed spot IDs with the isolated HTML document.
 const configs = {
- small: {width:300,height:100,spot:"6156466"},
- rectangle: {width:300,height:250,spot:"6156465"}
+ small: ONCLICKA_BANNERS["300x100"],
+ rectangle: ONCLICKA_BANNERS["300x250"]
 } as const;
 
 function validSpot(value:unknown):string|null {
