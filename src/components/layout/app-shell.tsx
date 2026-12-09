@@ -1,4 +1,3 @@
-import {AdvertisingConsentNotice} from "@/components/ads/advertising-consent-notice";
 import {usePlatformSettings} from "@/hooks/use-platform-settings";
 import {useMessagePresence} from "@/hooks/use-message-presence";
 import { type ReactNode } from "react";
@@ -27,7 +26,6 @@ export function AppShell({ children, hideRightSidebar = false }: AppShellProps) 
 
         <main id="main-content" className={`min-w-0 flex-1 border-x border-border bg-background pb-16 md:pb-0 ${hideRightSidebar?"":"xl:max-w-[600px]"}`}>
           {settings.announcement&&<div role="status" className="border-b border-border bg-accent px-4 py-3 text-sm break-words">{settings.announcement}</div>}
-          <AdvertisingConsentNotice />
           {children}
           <LegalLinks />
         </main>

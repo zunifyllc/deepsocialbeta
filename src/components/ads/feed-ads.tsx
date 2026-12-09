@@ -27,7 +27,7 @@ function OnClickABanner({size,position}:{size:FeedAdSize;position:number}) {
    // Do not generate publisher traffic from previews or local development.
    setLive(window.location.origin===SITE_URL);
  },[]);
- if(!spot || !live || consent!=="accepted" || (size==="small" && spot===configs.rectangle.spot))return null;
+ if(!spot || !live || consent==="declined" || (size==="small" && spot===configs.rectangle.spot))return null;
  return <aside aria-label="Advertisement" data-testid={`feed-ad-${size}-${position}`} className="flex flex-col items-center border-b border-border py-3">
    <span className="mb-1 text-[10px] uppercase tracking-wide text-muted-foreground">Advertisement</span>
    {live && <iframe title={`OnClickA ${config.width} × ${config.height} advertisement`} src={bannerUrl(size)}
@@ -61,7 +61,7 @@ export function SidebarOnClickAAd(){
  },[]);
  const config=configs.rectangle;
  const spot=validSpot(config.spot);
- if(!settings.ads_enabled||!settings.rectangle_enabled||!eligible||consent!=="accepted"||!spot)return null;
+ if(!settings.ads_enabled||!settings.rectangle_enabled||!eligible||consent==="declined"||!spot)return null;
  return <aside aria-label="Advertisement" data-testid="sidebar-onclicka-ad" className="flex w-full flex-col items-center overflow-hidden rounded-2xl border border-border bg-background px-2 py-2">
    <span className="mb-1 text-[10px] uppercase tracking-wide text-muted-foreground">Advertisement</span>
    <iframe title="OnClickA sidebar 300 × 250 advertisement" src={bannerUrl("rectangle")} width={300} height={250}
