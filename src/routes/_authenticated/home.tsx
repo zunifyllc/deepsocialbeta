@@ -1,4 +1,3 @@
-import {PinnedPlatformAccounts} from "@/components/layout/pinned-platform-accounts";
 import {useFeedPages} from "@/hooks/use-feed-pages";
 import {FeedMore} from "@/components/posts/feed-more";
 import { Fragment } from "react";
@@ -40,25 +39,24 @@ function HomePage() {
 
   return (
     <AppShell>
-      <div className="sticky top-0 z-10 border-b border-border bg-background/80 backdrop-blur-md">
-        <h1 className="px-4 py-3 text-xl font-bold">Home</h1>
+      <div className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur-md">
+        <h1 className="sr-only">Home</h1>
         <div className="flex">
           {(["for-you", "following"] as const).map((tab) => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`relative flex-1 py-4 text-sm font-medium capitalize transition-colors hover:bg-accent/50 ${
+              className={`relative flex-1 py-4 text-[15px] font-medium capitalize transition-colors hover:bg-accent/50 ${
                 activeTab === tab ? "font-bold text-foreground" : "text-muted-foreground"
               }`}
             >
-              {tab.replace("-", " ")}
-              {activeTab === tab && <div className="absolute bottom-0 left-1/2 h-1 w-16 -translate-x-1/2 rounded-full bg-primary" />}
+              {tab==="for-you"?"For you":"Following"}
+              {activeTab === tab && <div className="absolute bottom-0 left-1/2 h-1 w-14 -translate-x-1/2 rounded-full bg-primary" />}
             </button>
           ))}
         </div>
       </div>
 
-      <PinnedPlatformAccounts />
       <div id="compose" className="scroll-mt-20">
         <PostComposer onSuccess={() => queryClient.invalidateQueries({ queryKey: ["feed"] })} />
       </div>

@@ -47,3 +47,27 @@ export function FeedAdsAfter({position}:{position:number}){
  if(settings.rectangle_enabled&&position%settings.rectangle_interval===0)sizes.push("rectangle");
  return <>{sizes.map(size=><OnClickABanner key={size} size={size} position={position}/>)}</>;
 }
+
+// Desktop placement above trends. Use the existing rectangle spot provisionally;
+// do not load hidden mobile ads or generate preview impressions.
+export function SidebarOnClickAAd(){
+ const settings=usePlatformSettings();
+ const consent=useAdConsent();
+ const [eligible,setEligible]=useState(false);
+ useEffect(()=>{
+   const media=window.matchMedia("(min-width: 1280px)");
+   const update=()=>setEligible(window.location.origin===SITE_URL&&media.matches);
+   update();
+   media.addEventListener("change",update);
+   return ()=>media.removeEventListener("change",update);
+ },[]);
+ const config=configs.rectangle;
+ const spot=validSpot(config.spot);
+ if(!settings.ads_enabled||!settings.rectangle_enabled||!eligible||consent!=="accepted"||!spot)return null;
+ return <aside aria-label="Advertisement" data-testid="sidebar-onclicka-ad" className="flex w-full flex-col items-center overflow-hidden rounded-2xl border border-border bg-background px-2 py-2">
+   <span className="mb-1 text-[10px] uppercase tracking-wide text-muted-foreground">Advertisement</span>
+   <iframe title="OnClickA sidebar 300 × 250 advertisement" srcDoc={bannerDocument(spot)} width={300} height={250}
+     loading="lazy" referrerPolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-popups allow-forms"
+     className="block max-w-full border-0" style={{width:300,height:250}}/>
+ </aside>;
+}
