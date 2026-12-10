@@ -1,4 +1,4 @@
-import {useMemo,useState} from "react";
+import {useEffect,useMemo,useState} from "react";
 import {useMutation,useQuery,useQueryClient} from "@tanstack/react-query";
 import {useServerFn} from "@tanstack/react-start";
 import {toast} from "sonner";
@@ -19,6 +19,7 @@ export function ManagedAccountsPanel(){
  const accounts=(accountsQuery.data??[]) as Account[];
  const filtered=useMemo(()=>accounts.filter(a=>(a.username+" "+(a.display_name??"")).toLowerCase().includes(search.toLowerCase())),[accounts,search]);
  const active=accounts.find(a=>a.id===selected)??accounts[0];
+ useEffect(()=>{if(active)setProfile({display_name:active.display_name??"",bio:active.bio??"",location:active.location??"",website:active.website??"",avatar_url:active.avatar_url??"",banner_url:active.banner_url??""});},[active?.id]);
  const postsQuery=useQuery({queryKey:["admin-managed-posts",active?.id],enabled:!!active,queryFn:()=>postsFn({data:{profileId:active!.id}})});
  const refresh=()=>{void qc.invalidateQueries({queryKey:["admin-managed-accounts"]});void qc.invalidateQueries({queryKey:["admin-managed-posts"]});};
  const profileMutation=useMutation({mutationFn:()=>updateFn({data:{profileId:active!.id,patch:{display_name:profile.display_name||null,bio:profile.bio||null,location:profile.location||null,website:profile.website||null,avatar_url:profile.avatar_url||null,banner_url:profile.banner_url||null}}}),onSuccess:()=>{toast.success("Profile updated");refresh();},onError:e=>toast.error(e.message)});
