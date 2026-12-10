@@ -1,12 +1,10 @@
-/** External, isolated ad host. Never allow same-origin sandbox privileges on app-hosted advertising. */
-export const ONCLICKA_BANNERS={
- "300x100":{width:300,height:100,spot:"6156645"},
- "300x250":{width:300,height:250,spot:"6156644"},
-} as const;
+/** External ad host: isolated from authenticated application data. */
+export const ONCLICKA_FEED_SPOTS=["6156644","6156687","6156688","6156692","6156693"] as const;
+export type FeedBannerSpot=typeof ONCLICKA_FEED_SPOTS[number];
 export const ONCLICKA_PUBLISHER_ID="475661";
 export const AD_FRAME_ORIGIN="https://deepsocial-adframes.vercel.app";
-export type OnClickABannerSize=keyof typeof ONCLICKA_BANNERS;
-export function externalBannerUrl(size:OnClickABannerSize):string {
- if(!Object.hasOwn(ONCLICKA_BANNERS,size))throw new Error("Invalid banner size");
- return new URL("/"+size+".html",AD_FRAME_ORIGIN).href;
+export const SIDEBAR_SPOT=ONCLICKA_FEED_SPOTS[0];
+export function externalBannerUrl(spot:FeedBannerSpot):string {
+ if(!ONCLICKA_FEED_SPOTS.includes(spot))throw new Error("Invalid banner spot");
+ return new URL("/300x250-"+spot+".html",AD_FRAME_ORIGIN).href;
 }
