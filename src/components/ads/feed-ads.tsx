@@ -15,7 +15,7 @@ function useAdPreconnect(eligible:boolean){
  useEffect(()=>{
   if(!eligible||document.querySelector('link[data-deepsocial-ad-preconnect]'))return;
   const link=document.createElement("link");
-  link.rel="preconnect";link.href=AD_FRAME_ORIGIN;link.dataset.deepsocialAdPreconnect="true";
+  link.rel="preconnect";link.href=AD_FRAME_ORIGIN;link.dataset['deepsocialAdPreconnect']="true";
   document.head.appendChild(link);
  },[eligible]);
 }
