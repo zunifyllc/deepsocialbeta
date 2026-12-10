@@ -5,7 +5,7 @@
 <script>
 (function(){
  const parentOrigin="https://deepsocial.zunify.site";
- if(window.parent===window||!document.referrer||new URL(document.referrer).origin!==parentOrigin)return;
+ if(window.parent!==window&&document.referrer&&new URL(document.referrer).origin!==parentOrigin)return;
  const slot=document.getElementById("slot"),status=document.getElementById("status");
  function update(){if(slot.querySelector("iframe,img,video,canvas,object,embed")||slot.textContent.trim()){status.hidden=true;document.documentElement.dataset.bannerStatus="content-present";return true;}return false;}
  new MutationObserver(update).observe(slot,{childList:true,subtree:true,characterData:true});
