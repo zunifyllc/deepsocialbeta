@@ -17,7 +17,7 @@ export function PlatformSettingsPanel(){
 }
 function SettingsForm({initial,onSave,onReload}:{initial:PlatformSettings;onSave:(s:PlatformSettings)=>void;onReload:()=>void}){
  const [s,setS]=useState(initial),[confirm,setConfirm]=useState(false),[minutes,setMinutes]=useState<15|30|60|120>(30);
- const save=useMutation({mutationFn:()=>savePlatformSettings({data:{revision:initial.revision,settings:{display_name:s.display_name,announcement:s.announcement,ads_enabled:s.ads_enabled,small_enabled:s.small_enabled,rectangle_enabled:s.rectangle_enabled,small_interval:s.small_interval,rectangle_interval:s.rectangle_interval,maintenance_message:s.maintenance_message}}}),onSuccess:onSave,onError:()=>toast.error("Could not save. Reload settings if another admin changed them.")});
+ const save=useMutation({mutationFn:()=>savePlatformSettings({data:{revision:initial.revision,settings:{display_name:s.display_name,announcement:s.announcement,ads_enabled:s.ads_enabled,small_enabled:false,rectangle_enabled:s.rectangle_enabled,small_interval:s.small_interval,rectangle_interval:s.rectangle_interval,maintenance_message:s.maintenance_message}}}),onSuccess:onSave,onError:()=>toast.error("Could not save. Reload settings if another admin changed them.")});
  const maint=useMutation({mutationFn:(m:0|15|30|60|120)=>changeMaintenance({data:{revision:initial.revision,minutes:m}}),onSuccess:onSave,onError:()=>toast.error("Maintenance update failed. Reload settings.")});
  const busy=save.isPending||maint.isPending;
  const active=!!initial.maintenance_until&&new Date(initial.maintenance_until).getTime()>Date.now();
@@ -26,10 +26,9 @@ function SettingsForm({initial,onSave,onReload}:{initial:PlatformSettings;onSave
  <form className="space-y-4" onSubmit={e=>{e.preventDefault();save.mutate();}}>
  <div className="space-y-1"><label htmlFor="display-name">Navigation display name</label><Input id="display-name" maxLength={40} required value={s.display_name} onChange={e=>setS(p=>({...p,display_name:e.target.value}))}/><p className="text-xs text-muted-foreground">Does not change the domain, legal identity, favicon or SEO metadata.</p></div>
  <div className="space-y-1"><label htmlFor="announcement">Site announcement</label><textarea id="announcement" className="w-full rounded-md border bg-background p-2" maxLength={280} value={s.announcement} onChange={e=>setS(p=>({...p,announcement:e.target.value}))}/></div>
- <div className="space-y-3 border-t pt-4"><h3 className="font-semibold">OnClickA feed advertising</h3>{toggle("ads_enabled","Enable feed ads")}{toggle("small_enabled","300 × 100 banner")}{toggle("rectangle_enabled","300 × 250 banner")}
- <label className="block">Small banner every N posts<Input type="number" min={5} max={100} required value={s.small_interval} onChange={e=>setS(p=>({...p,small_interval:Number(e.target.value)}))}/></label>
- <label className="block">Rectangle every N posts<Input type="number" min={10} max={100} required value={s.rectangle_interval} onChange={e=>setS(p=>({...p,rectangle_interval:Number(e.target.value)}))}/></label>
- <p className="text-xs text-muted-foreground">Publisher and banner IDs remain fixed. Consent, production-only isolation and sandbox rules cannot be disabled here.</p></div>
+ <div className="space-y-3 border-t pt-4"><h3 className="font-semibold">OnClickA feed advertising</h3>{toggle("ads_enabled","Enable feed ads")}{toggle("rectangle_enabled","300 × 250 banner")}
+ <label className="block">300 × 250 rotation every N posts<Input type="number" min={10} max={100} required value={s.rectangle_interval} onChange={e=>setS(p=>({...p,rectangle_interval:Number(e.target.value)}))}/></label>
+ <p className="text-xs text-muted-foreground">Five banner IDs rotate in order: 6156644, 6156687, 6156688, 6156692, 6156693. The 300 × 100 format is retired. Consent, production-only isolation and sandbox rules cannot be disabled here.</p></div>
  <div className="space-y-1"><label htmlFor="maintenance-message">Maintenance message</label><textarea id="maintenance-message" className="w-full rounded-md border bg-background p-2" required maxLength={280} value={s.maintenance_message} onChange={e=>setS(p=>({...p,maintenance_message:e.target.value}))}/></div>
  <div className="flex gap-2"><Button disabled={busy} type="submit">Save settings</Button><Button disabled={busy} type="button" variant="outline" onClick={onReload}>Reload</Button></div>
  </form>

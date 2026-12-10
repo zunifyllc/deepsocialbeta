@@ -1,3 +1,3 @@
 export type PlatformSettings={display_name:string;announcement:string;ads_enabled:boolean;small_enabled:boolean;rectangle_enabled:boolean;small_interval:number;rectangle_interval:number;maintenance_until:string|null;maintenance_message:string;revision:number;updated_at:string};
 export type PublicPlatformSettings=Pick<PlatformSettings,"display_name"|"announcement"|"ads_enabled"|"small_enabled"|"rectangle_enabled"|"small_interval"|"rectangle_interval">;
-export const PUBLIC_DEFAULTS:PublicPlatformSettings={display_name:"DeepSocial",announcement:"",ads_enabled:false,small_enabled:true,rectangle_enabled:true,small_interval:5,rectangle_interval:10};
+export const PUBLIC_DEFAULTS:PublicPlatformSettings={display_name:"DeepSocial",announcement:"",ads_enabled:false,small_enabled:false,rectangle_enabled:true,small_interval:5,rectangle_interval:10};
