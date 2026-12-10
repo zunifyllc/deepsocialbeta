@@ -5,7 +5,7 @@
       "headers": [
         {
           "key": "Content-Security-Policy",
-          "value": "frame-ancestors https://deepsocial.zunify.site; sandbox allow-scripts allow-same-origin allow-popups allow-forms"
+          "value": "frame-ancestors https://deepsocial.zunify.site"
         },
         {
           "key": "Referrer-Policy",
