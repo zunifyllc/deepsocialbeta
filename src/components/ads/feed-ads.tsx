@@ -3,7 +3,7 @@ import {usePlatformSettings} from "@/hooks/use-platform-settings";
 import { type FeedAdSize } from "@/lib/feed-ad-plan";
 import { SITE_URL } from "@/lib/site";
 import { useAdConsent } from "@/lib/ad-consent";
-import { ONCLICKA_BANNERS } from "@/lib/onclicka-banner-document";
+import { ONCLICKA_BANNERS, externalBannerUrl } from "@/lib/onclicka-banner-document";
 
 // Share the confirmed spot IDs with the isolated HTML document.
 const configs = {
@@ -17,7 +17,7 @@ function validSpot(value:unknown):string|null {
 
 // Use a real document URL rather than an about:srcdoc document. Keep the
 // provider's code isolated from sessions, application storage and the app DOM.
-const bannerUrl=(size:FeedAdSize)=>size==="small"?"/api/public/ads/300x100":"/api/public/ads/300x250";
+const bannerUrl=(size:FeedAdSize)=>externalBannerUrl(size==="small"?"300x100":"300x250");
 
 function OnClickABanner({size,position}:{size:FeedAdSize;position:number}) {
  const config=configs[size];
@@ -33,7 +33,7 @@ function OnClickABanner({size,position}:{size:FeedAdSize;position:number}) {
    <span className="mb-1 text-[10px] uppercase tracking-wide text-muted-foreground">Advertisement</span>
    {live && <iframe title={`OnClickA ${config.width} × ${config.height} advertisement`} src={bannerUrl(size)}
       width={config.width} height={config.height} loading="lazy" referrerPolicy="origin"
-      sandbox="allow-scripts allow-popups allow-forms"
+      sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
       className="block max-w-full border-0" style={{width:config.width,height:config.height}} />}
  </aside>;
 }
@@ -63,10 +63,10 @@ export function SidebarOnClickAAd(){
  const config=configs.rectangle;
  const spot=validSpot(config.spot);
  if(!settings.ads_enabled||!settings.rectangle_enabled||!eligible||consent==="declined"||!spot)return null;
- return <aside aria-label="Advertisement" data-testid="sidebar-onclicka-ad" className="flex w-full flex-col items-center overflow-hidden rounded-2xl border border-border bg-background px-2 py-2">
+ return <aside aria-label="Advertisement" data-testid="sidebar-onclicka-ad" className="flex w-full flex-col items-center overflow-hidden rounded-2xl border border-border bg-background py-2">
    <span className="mb-1 text-[10px] uppercase tracking-wide text-muted-foreground">Advertisement</span>
    <iframe title="OnClickA sidebar 300 × 250 advertisement" src={bannerUrl("rectangle")} width={300} height={250}
-     loading="eager" referrerPolicy="origin" sandbox="allow-scripts allow-popups allow-forms"
+     loading="eager" referrerPolicy="origin" sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
      className="block max-w-full border-0" style={{width:300,height:250}}/>
  </aside>;
 }
