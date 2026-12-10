@@ -24,21 +24,42 @@ export function renderOnClickABanner(size:OnClickABannerSize):string {
 <style>html,body{margin:0;padding:0;overflow:hidden;background:transparent}body{display:flex;justify-content:center;align-items:flex-start}#ad-status{position:absolute;inset:0;display:grid;place-items:center;color:#64748b;font:12px system-ui;pointer-events:none}#ad-status[hidden]{display:none}</style>
 <script>
 (function(){
-  var requested=false,ready=document.readyState!=="loading";
-  function showBanner(){
-    if(requested||!ready||!document.querySelector('[data-banner-id]'))return;
-    var api=window.onclickaMini;
-    if(!api||!api.isInit||typeof api.goId!=="function")return;
-    requested=true;
-    try{api.goId(Number("${spot}"));document.documentElement.dataset.bannerStatus="requested";}
-    catch(e){document.documentElement.dataset.bannerStatus="error";}
+  function status(message){
+    var el=document.getElementById("ad-status");
+    if(el){el.hidden=false;el.textContent=message;}
   }
-  document.addEventListener("DOMContentLoaded",function(){ready=true;showBanner();},{once:true});
-  document.addEventListener("onclickaMini",showBanner);
-  document.addEventListener("load",function(e){if(e.target&&e.target.id==="onclicka-loader"){document.documentElement.dataset.loaderStatus="loaded";showBanner();}},true);
-  document.addEventListener("error",function(e){if(e.target&&e.target.id==="onclicka-loader"){document.documentElement.dataset.loaderStatus="error";var label=document.getElementById("ad-status");if(label){label.hidden=false;label.textContent="Advertisement unavailable";}}},true);
+  document.addEventListener("load",function(e){
+    if(e.target&&e.target.id==="onclicka-loader")document.documentElement.dataset.loaderStatus="loaded";
+  },true);
+  document.addEventListener("error",function(e){
+    if(e.target&&e.target.id==="onclicka-loader"){
+      document.documentElement.dataset.loaderStatus="error";
+      status("Advertisement unavailable");
+    }
+  },true);
+  document.addEventListener("DOMContentLoaded",function(){
+    var slot=document.querySelector("[data-nat]");
+    var label=document.getElementById("ad-status");
+    if(!slot||!label)return;
+    function update(){
+      if(slot.querySelector("iframe,img,video,canvas,object,embed")||slot.textContent.trim()){
+        label.hidden=true;
+        document.documentElement.dataset.bannerStatus="content-present";
+        return true;
+      }
+      return false;
+    }
+    var observer=new MutationObserver(update);
+    observer.observe(slot,{childList:true,subtree:true,characterData:true});
+    setTimeout(function(){
+      if(!update()){
+        document.documentElement.dataset.bannerStatus="no-content";
+        status("Advertisement unavailable");
+      }
+    },15000);
+  },{once:true});
 })();
 </script>
-<script id="onclicka-loader" async src="https://js.onclckmn.com/banner/oncbanner.m.js" data-onclicka-banner="${ONCLICKA_PUBLISHER_ID}"></script>
-</head><body><div data-banner-id="${spot}" style="width:${width}px;height:${height}px"></div><div id="ad-status" hidden></div></body></html>`;
+<script id="onclicka-loader" async src="https://js.onclckmn.com/static/onclicka.js" data-admpid="${ONCLICKA_PUBLISHER_ID}"></script>
+</head><body><div data-nat="${spot}" style="width:${width}px;height:${height}px"></div><div id="ad-status" hidden></div></body></html>`;
 }
