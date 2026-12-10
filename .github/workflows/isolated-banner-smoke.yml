@@ -1,0 +1,50 @@
+name: Isolated banner browser smoke test
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Install browser driver
+        run: npm install --prefix "$RUNNER_TEMP/ad-probe" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+      - name: Verify ad frames and origin isolation, no paid impressions
+        run: |
+          export PROBE_DIR="$RUNNER_TEMP/ad-probe"
+          export CHROME_PATH="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          node <<'NODE'
+          const {chromium}=require(process.env.PROBE_DIR+'/node_modules/playwright-core');
+          (async()=>{
+            const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true,args:['--no-sandbox']});
+            try{
+              const app='https://deepsocial.zunify.site',ads='https://deepsocial-adframes.vercel.app',loader='https://js.wpadmngr.com/static/adManager.js';
+              const page=await browser.newPage({viewport:{width:1440,height:900},serviceWorkers:'block'});
+              const errors=[],responses=[];
+              await page.route('**/*',async r=>{
+                const u=new URL(r.request().url());
+                if(u.origin===app||u.origin===ads||u.href===loader)return r.continue();
+                return r.abort();
+              });
+              page.on('response',r=>{if(r.url().startsWith(ads)||r.url()===loader)responses.push({url:r.url(),status:r.status()})});
+              page.on('pageerror',e=>errors.push(e.message.slice(0,200)));
+              await page.goto(app+'/explore',{waitUntil:'domcontentloaded',timeout:25000});
+              await page.locator('iframe[src^="'+ads+'"]').first().waitFor({state:'attached',timeout:25000});
+              await page.waitForTimeout(12000);
+              const frames=[];
+              for(const f of page.frames())if(f.url().startsWith(ads)){
+                frames.push(await f.evaluate(()=>{
+                  let serviceWorkerAccess,parentDomBlocked=false,storageAccess;
+                  try{serviceWorkerAccess=typeof navigator.serviceWorker}catch(e){serviceWorkerAccess=String(e)}
+                  try{void parent.document.body}catch{parentDomBlocked=true}
+                  try{storageAccess=typeof localStorage}catch(e){storageAccess=String(e)}
+                  return {origin:location.origin,slot:document.querySelector('[data-banner-id]')?.getAttribute('data-banner-id'),loader:document.querySelector('#onclicka-loader')?.getAttribute('src'),loaderStatus:document.documentElement.dataset.loaderStatus,serviceWorkerAccess,storageAccess,parentDomBlocked};
+                }));
+              }
+              console.log(JSON.stringify({frames,responses,errors},null,2));
+              if(!frames.some(f=>f.slot==='6156644'&&f.parentDomBlocked&&f.serviceWorkerAccess==='object'))throw Error('Rectangle slot or origin compatibility not verified');
+            }finally{await browser.close()}
+          })().catch(e=>{console.error(String(e));process.exit(1)});
+          NODE
