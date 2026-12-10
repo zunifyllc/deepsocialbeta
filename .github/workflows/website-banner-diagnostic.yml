@@ -1,0 +1,46 @@
+name: Website banner loading diagnostic
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Install browser driver
+        run: npm install --prefix "$RUNNER_TEMP/ad-probe" --ignore-scripts --no-audit --no-fund playwright-core@1.56.1
+      - name: Inspect live banner loader (no auction or creative requests)
+        run: |
+          export PROBE_DIR="$RUNNER_TEMP/ad-probe"
+          export CHROME_PATH="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"
+          node <<'NODE'
+          const {chromium}=require(process.env.PROBE_DIR+'/node_modules/playwright-core');
+          (async()=>{
+            const browser=await chromium.launch({executablePath:process.env.CHROME_PATH,headless:true,args:['--no-sandbox']});
+            try{
+              const page=await browser.newPage({viewport:{width:1440,height:900},serviceWorkers:'block'});
+              const origin='https://deepsocial.zunify.site', loader='https://js.onclckmn.com/static/onclicka.js';
+              const events=[];
+              page.on('console',m=>{if(['error','warning'].includes(m.type()))events.push({type:m.type(),message:m.text().slice(0,240)})});
+              page.on('pageerror',e=>events.push({type:'pageerror',message:e.message.slice(0,240)}));
+              await page.route('**/*',async r=>{
+                const u=new URL(r.request().url());
+                if(u.origin===origin||r.request().url()===loader)return r.continue();
+                events.push({type:'external-blocked',host:u.hostname,resource:r.request().resourceType()});return r.abort();
+              });
+              page.on('response',r=>{
+                if(r.url()===loader||r.url().includes('/api/public/ads/'))events.push({type:'response',url:r.url(),status:r.status(),csp:r.headers()['content-security-policy']??null});
+              });
+              page.on('requestfailed',r=>{if(r.url()===loader)events.push({type:'loader-failed',error:r.failure()?.errorText})});
+              await page.goto(origin+'/explore',{waitUntil:'domcontentloaded',timeout:25000});
+              await page.waitForTimeout(17000);
+              const frames=[];
+              for(const f of page.frames())if(f.url().includes('/api/public/ads/')){
+                try{frames.push(await f.evaluate(()=>({path:location.pathname,loader:document.querySelector('#onclicka-loader')?.getAttribute('src'),publisher:document.querySelector('#onclicka-loader')?.getAttribute('data-admpid'),slot:document.querySelector('[data-nat]')?.getAttribute('data-nat'),ready:document.readyState,loaderStatus:document.documentElement.dataset.loaderStatus??null,bannerStatus:document.documentElement.dataset.bannerStatus??null,status:document.body.innerText.slice(0,100)})))}catch(e){frames.push({error:String(e).slice(0,200)})}
+              }
+              console.log(JSON.stringify({frames,events:events.slice(0,70)},null,2));
+            }finally{await browser.close()}
+          })().catch(e=>{console.error(String(e));process.exit(1)});
+          NODE
