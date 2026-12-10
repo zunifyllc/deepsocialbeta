@@ -2,6 +2,9 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireAuth } from "@/lib/auth-middleware";
 
+type AdminAccountRow = { id:string; username:string; display_name:string|null; bio:string|null; location:string|null; website:string|null; avatar_url:string|null; banner_url:string|null; is_verified:boolean; account_type:"official"|"managed"; post_count:number };
+type AdminPostRow = { id:string; content:string; media_urls:string[]|null; status:string; created_at:string; edited_at:string|null };
+
 const profilePatch = z.object({
   display_name: z.string().trim().max(50).nullable().optional(),
   bio: z.string().trim().max(160).nullable().optional(),
@@ -82,7 +85,7 @@ export const adminCreateManagedPost = createServerFn({method:"POST"})
    const {one}=await import("./neon/core.server");
    const post=await one(`insert into public.posts(author_id,content,media_urls,status)
      values($1::uuid,$2,'{}','published') returning id,content,status,created_at`,[data.profileId,data.content]);
-   await audit(context.userId,data.profileId,"post.create",{postId:post?.id});
+   await audit(context.userId,data.profileId,"post.create",{postId:post?.["id"]});
    return post;
  });
 
