@@ -35,7 +35,7 @@ function FeedBanner({spot,position}:{spot:FeedBannerSpot;position:number}){
  },[]);
  return <aside ref={ref} aria-label="Advertisement" data-testid={`feed-ad-rectangle-${position}`} data-banner-spot={spot} className="flex min-h-[280px] flex-col items-center border-b border-border py-3">
   <span className="mb-1 text-[10px] uppercase tracking-wide text-muted-foreground">Advertisement</span>
-  {near&&<iframe title="OnClickA feed 300 × 250 advertisement" src={externalBannerUrl(spot)} width={300} height={250} loading="eager" referrerPolicy="origin" sandbox="allow-scripts allow-same-origin allow-popups allow-forms" className="block max-w-full border-0" style={{width:300,height:250}}/>}
+  {near&&<iframe title="OnClickA feed 300 × 250 advertisement" src={externalBannerUrl(spot)} width={300} height={250} loading="eager" referrerPolicy="origin" className="block max-w-full border-0" style={{width:300,height:250}}/>}
  </aside>;
 }
 export function FeedAdsAfter({position}:{position:number}){
