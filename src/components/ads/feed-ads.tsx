@@ -64,6 +64,6 @@ export function SidebarOnClickAAd(){
  if(!eligible)return null;
  return <aside aria-label="Advertisement" data-testid="sidebar-onclicka-ad" className="flex w-full flex-col items-center overflow-hidden rounded-2xl border border-border bg-background py-2">
   <span className="mb-1 text-[10px] uppercase tracking-wide text-muted-foreground">Advertisement</span>
-  <iframe title="OnClickA sidebar 300 × 250 advertisement" src={externalBannerUrl(SIDEBAR_SPOT)} width={300} height={250} loading="eager" referrerPolicy="origin" sandbox="allow-scripts allow-same-origin allow-popups allow-forms" className="block max-w-full border-0" style={{width:300,height:250}}/>
+  <iframe title="OnClickA sidebar 300 × 250 advertisement" src={externalBannerUrl(SIDEBAR_SPOT)} width={300} height={250} loading="eager" referrerPolicy="origin" className="block max-w-full border-0" style={{width:300,height:250}}/>
  </aside>;
 }
