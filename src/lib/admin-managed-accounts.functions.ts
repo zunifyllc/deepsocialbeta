@@ -40,7 +40,7 @@ export const listAdminManagedAccounts = createServerFn({method:"GET"})
  .handler(async({context})=>{
    await assertAdmin(context.userId);
    const {q}=await import("./neon/core.server");
-   return q(`select p.id,p.username,p.display_name,p.bio,p.location,p.website,p.avatar_url,p.banner_url,
+   return q<AdminAccountRow>(`select p.id,p.username,p.display_name,p.bio,p.location,p.website,p.avatar_url,p.banner_url,
        p.is_verified,case when m.profile_id is null then 'official' else 'managed' end as account_type,
        (select count(*)::int from public.posts po where po.author_id=p.id and po.status='published' and po.parent_post_id is null) as post_count
      from public.profiles p left join public.managed_page_accounts m on m.profile_id=p.id
@@ -54,7 +54,7 @@ export const listAdminAccountPosts = createServerFn({method:"GET"})
  .handler(async({data,context})=>{
    await assertAdmin(context.userId); await assertManagedTarget(data.profileId);
    const {q}=await import("./neon/core.server");
-   return q(`select id,content,media_urls,status,created_at,edited_at
+   return q<AdminPostRow>(`select id,content,media_urls,status,created_at,edited_at
      from public.posts where author_id=$1::uuid and parent_post_id is null
      order by created_at desc limit 50`,[data.profileId]);
  });
@@ -70,7 +70,7 @@ export const adminUpdateManagedProfile = createServerFn({method:"POST"})
    }
    const cols=Object.keys(data.patch) as (keyof typeof data.patch)[];
    const {one}=await import("./neon/core.server");
-   const row=await one(`update public.profiles set ${cols.map((c,i)=>`${c}=$${i+2}`).join(",")},updated_at=now()
+   const row=await one<{id:string;username:string;display_name:string|null;bio:string|null;location:string|null;website:string|null;avatar_url:string|null;banner_url:string|null}>(`update public.profiles set ${cols.map((c,i)=>`${c}=$${i+2}`).join(",")},updated_at=now()
      where id=$1::uuid returning id,username,display_name,bio,location,website,avatar_url,banner_url`,
      [data.profileId,...cols.map(c=>data.patch[c]??null)]);
    await audit(context.userId,data.profileId,"profile.update",{fields:cols});
@@ -83,7 +83,7 @@ export const adminCreateManagedPost = createServerFn({method:"POST"})
  .handler(async({data,context})=>{
    await assertAdmin(context.userId); await assertManagedTarget(data.profileId);
    const {one}=await import("./neon/core.server");
-   const post=await one(`insert into public.posts(author_id,content,media_urls,status)
+   const post=await one<Pick<AdminPostRow,"id"|"content"|"status"|"created_at">>(`insert into public.posts(author_id,content,media_urls,status)
      values($1::uuid,$2,'{}','published') returning id,content,status,created_at`,[data.profileId,data.content]);
    await audit(context.userId,data.profileId,"post.create",{postId:post?.["id"]});
    return post;
@@ -95,7 +95,7 @@ export const adminEditManagedPost = createServerFn({method:"POST"})
  .handler(async({data,context})=>{
    await assertAdmin(context.userId); await assertManagedTarget(data.profileId);
    const {one}=await import("./neon/core.server");
-   const post=await one(`update public.posts set content=$3,edited_at=now(),is_edited=true,updated_at=now()
+   const post=await one<Pick<AdminPostRow,"id"|"content"|"status"|"created_at"|"edited_at">>(`update public.posts set content=$3,edited_at=now(),is_edited=true,updated_at=now()
      where id=$1::uuid and author_id=$2::uuid and parent_post_id is null
      returning id,content,status,created_at,edited_at`,[data.postId,data.profileId,data.content]);
    if(!post)throw new Error("Post not found for this managed account");
@@ -109,7 +109,7 @@ export const adminDeleteManagedPost = createServerFn({method:"POST"})
  .handler(async({data,context})=>{
    await assertAdmin(context.userId); await assertManagedTarget(data.profileId);
    const {one}=await import("./neon/core.server");
-   const post=await one(`delete from public.posts where id=$1::uuid and author_id=$2::uuid and parent_post_id is null returning id`,[data.postId,data.profileId]);
+   const post=await one<{id:string}>(`delete from public.posts where id=$1::uuid and author_id=$2::uuid and parent_post_id is null returning id`,[data.postId,data.profileId]);
    if(!post)throw new Error("Post not found for this managed account");
    await audit(context.userId,data.profileId,"post.delete",{postId:data.postId});
    return {success:true};
