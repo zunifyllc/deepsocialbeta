@@ -1,8 +1,22 @@
 User-agent: Googlebot
 Allow: /
+Disallow: /admin
+Disallow: /settings
+Disallow: /messages
+Disallow: /notifications
+Disallow: /bookmarks
+Disallow: /scheduled-posts
+Disallow: /api/
 
 User-agent: Bingbot
 Allow: /
+Disallow: /admin
+Disallow: /settings
+Disallow: /messages
+Disallow: /notifications
+Disallow: /bookmarks
+Disallow: /scheduled-posts
+Disallow: /api/
 
 User-agent: Twitterbot
 Allow: /
@@ -12,5 +26,12 @@ Allow: /
 
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /settings
+Disallow: /messages
+Disallow: /notifications
+Disallow: /bookmarks
+Disallow: /scheduled-posts
+Disallow: /api/
 
 Sitemap: https://deepsocial.zunify.site/sitemap.xml
