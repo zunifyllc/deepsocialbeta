@@ -98,7 +98,7 @@ function SearchPage() {
         </div>
       </div>
 
-      {activeTab === "people" && <PeopleDirectory query={query} page={safePage} onPageChange={next=>void navigate({search:prev=>({...prev,page:next})})} />}
+      {activeTab === "people" && <PeopleDirectory query={query} page={safePage} onPageChange={next=>void navigate({search:(prev:{q:string;tab:string;page:number})=>({...prev,page:next})})} />}
       {activeTab !== "people" && !query && (
         <div className="flex flex-col items-center justify-center px-4 py-20 text-center text-muted-foreground">
           <SearchIcon className="h-12 w-12" />
