@@ -42,8 +42,8 @@ export const Route = createFileRoute("/sitemap.xml")({
         const profileRoute = profileRouteId ? (router.routesById as unknown as Record<string, AnyRoute>)[profileRouteId] : undefined;
         if (profileRouteId && isSitemapRouteIncluded(profileRoute)) {
           for (let offset = 0; ; offset += pageSize) {
-            const rows = await q<{ username: string }>(
-              `select username from public.profiles order by username asc limit $1 offset $2`,
+            const rows = await q<{ username: string; updated_at: string | null }>(
+              `select username, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as updated_at from public.profiles order by username asc limit $1 offset $2`,
               [pageSize, offset],
             );
             if (rows.length === 0) break;
@@ -55,7 +55,7 @@ export const Route = createFileRoute("/sitemap.xml")({
                 hash: "",
               });
               const path = sitemapPathForLocation(router, location, profileRouteId);
-              if (path) entries.push({ path });
+              if (path) entries.push(row.updated_at ? { path, lastmod: row.updated_at } : { path });
             }
           }
         }
@@ -65,8 +65,8 @@ export const Route = createFileRoute("/sitemap.xml")({
         const postRoute = postRouteId ? (router.routesById as unknown as Record<string, AnyRoute>)[postRouteId] : undefined;
         if (postRouteId && isSitemapRouteIncluded(postRoute)) {
           for (let offset = 0; ; offset += pageSize) {
-            const rows = await q<{ id: string }>(
-              `select id from public.posts where status = 'published' order by id asc limit $1 offset $2`,
+            const rows = await q<{ id: string; updated_at: string | null }>(
+              `select id, to_char(coalesce(updated_at, created_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as updated_at from public.posts where status = 'published' and parent_post_id is null order by created_at desc,  id asc limit $1 offset $2`,
               [pageSize, offset],
             );
             if (rows.length === 0) break;
@@ -78,7 +78,7 @@ export const Route = createFileRoute("/sitemap.xml")({
                 hash: "",
               });
               const path = sitemapPathForLocation(router, location, postRouteId);
-              if (path) entries.push({ path });
+              if (path) entries.push(row.updated_at ? { path, lastmod: row.updated_at } : { path });
             }
           }
         }
