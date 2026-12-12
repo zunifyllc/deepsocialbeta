@@ -17,6 +17,7 @@ export const Route = createFileRoute("/auth")({
   head: () => ({
     meta: [
       { title: "Sign in / Sign up — DeepSocial" },
+      { name: "robots", content: "noindex, follow" },
       { name: "description", content: "Sign in or create an account on DeepSocial." },
     ],
   }),

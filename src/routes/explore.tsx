@@ -19,22 +19,60 @@ const searchSchema = z.object({
   hashtag: fallback(z.string(), "").default(""),
 });
 
+function normalizeHashtag(raw: string): string {
+  const cleaned = raw.trim().replace(/^#/, "").slice(0, 60);
+  return /^[a-z0-9_]{2,50}$/i.test(cleaned) ? cleaned : "";
+}
 
 export const Route = createFileRoute("/explore")({
   staticData: { sitemap: true },
   validateSearch: zodValidator(searchSchema),
-  loaderDeps: ({ search }) => ({ hashtag: search['hashtag'] }),
-  head: () => ({
-    links: [{ rel: "canonical", href: `${SITE_URL}/explore` }],
-    meta: [
-      { property: "og:url", content: `${SITE_URL}/explore` },
-      { title: "Explore / DeepSocial" },
-      { name: "description", content: "Discover public posts and trending hashtags on DeepSocial." },
-      { property: "og:title", content: "Explore / DeepSocial" },
-      { property: "og:description", content: "Discover public posts and trending hashtags on DeepSocial." },
-    ],
-  }),
-  loader:async({context,deps})=>{const tag=deps.hashtag.trim().replace(/^#/,"").slice(0,60);const page=await getFeedPage({data:{mode:tag?"hashtag":"global",hashtag:/^[a-z0-9_]{2,50}$/i.test(tag)?tag:undefined}});context.queryClient.setQueryData(["explore",tag,page.scope],{pages:[page],pageParams:[null as FeedCursor|null]});},
+  loaderDeps: ({ search }) => ({ hashtag: search["hashtag"] }),
+  loader: async ({ context, deps }) => {
+    const validTag = normalizeHashtag(deps.hashtag);
+    const page = await getFeedPage({
+      data: validTag ? { mode: "hashtag", hashtag: validTag } : { mode: "global" },
+    });
+    context.queryClient.setQueryData(["explore", validTag, page.scope], {
+      pages: [page],
+      pageParams: [null as FeedCursor | null],
+    });
+    return { tag: validTag };
+  },
+  head: ({ loaderData }) => {
+    const tag = loaderData?.tag ?? "";
+    const url = tag
+      ? `${SITE_URL}/explore?hashtag=${encodeURIComponent(tag)}`
+      : `${SITE_URL}/explore`;
+    const title = tag ? `#${tag} — Explore / DeepSocial` : "Explore / DeepSocial";
+    const description = tag
+      ? `Discover public posts tagged #${tag} and join the conversation on DeepSocial.`
+      : "Discover public posts and trending hashtags on DeepSocial.";
+    const jsonLd = JSON.stringify({
+      "@context": "https://schema.org",
+      "@type": "CollectionPage",
+      "@id": url,
+      url,
+      name: title,
+      description,
+      isPartOf: { "@id": `${SITE_URL}/#website` },
+    }).replace(/</g, "\\u003c");
+
+    return {
+      links: [{ rel: "canonical", href: url }],
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:type", content: "website" },
+        { property: "og:url", content: url },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { name: "twitter:title", content: title },
+        { name: "twitter:description", content: description },
+      ],
+      scripts: [{ type: "application/ld+json", children: jsonLd }],
+    };
+  },
   component: ExplorePage,
   errorComponent: ({ error }) => (
     <div role="alert" className="p-8 text-center text-muted-foreground">
@@ -47,9 +85,12 @@ export const Route = createFileRoute("/explore")({
 function ExplorePage() {
   const queryClient = useQueryClient();
   const { hashtag } = Route.useSearch();
-  const tag = hashtag.trim().replace(/^#/, "").slice(0, 60);
-  const feed=useFeedPages(["explore",tag],tag?{mode:"hashtag",hashtag:/^[a-z0-9_]{2,50}$/i.test(tag)?tag:undefined}:{mode:"global"});
-  const posts=feed.items;
+  const tag = normalizeHashtag(hashtag);
+  const feed = useFeedPages(
+    ["explore", tag],
+    tag ? { mode: "hashtag", hashtag: tag } : { mode: "global" },
+  );
+  const posts = feed.items;
   const remove = useServerFn(deletePost);
 
   const handleDelete = async (id: string) => {

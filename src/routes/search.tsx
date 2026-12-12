@@ -24,18 +24,42 @@ const searchSchema = z.object({
 export const Route = createFileRoute("/search")({
   staticData: { sitemap: true },
   validateSearch: zodValidator(searchSchema),
-  head: () => ({
-    links: [{ rel: "canonical", href: `${SITE_URL}/search` }],
-    meta: [
-      { property: "og:url", content: `${SITE_URL}/search` },
-      { title: "Search / DeepSocial" },
-      { name: "description", content: "Search posts and people across DeepSocial." },
-      { property: "og:title", content: "Search / DeepSocial" },
-      { property: "og:description", content: "Search posts and people across DeepSocial." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
+  loaderDeps: ({ search }) => ({
+    q: search["q"],
+    tab: search["tab"],
+    page: search["page"],
   }),
+  loader: ({ deps }) => {
+    const query = deps.q.slice(0, 100).trim();
+    const activeTab = (TABS as readonly string[]).includes(deps.tab) ? deps.tab : "top";
+    const safePage = Math.max(0, Math.min(activeTab === "people" ? 500 : 50, deps.page));
+    return { query, activeTab, safePage };
+  },
+  head: ({ loaderData }) => {
+    const query = loaderData?.query ?? "";
+    const safePage = loaderData?.safePage ?? 0;
+    const isParameterized = query.length > 0 || safePage > 0;
+    const title = query ? `Search "${query}" / DeepSocial` : "Search / DeepSocial";
+    const description = query
+      ? `Search results for "${query}" across posts and people on DeepSocial.`
+      : "Search posts and people across DeepSocial.";
+
+    return {
+      links: [{ rel: "canonical", href: `${SITE_URL}/search` }],
+      meta: [
+        { title },
+        { name: "description", content: description },
+        ...(isParameterized ? [{ name: "robots", content: "noindex, follow" }] : []),
+        { property: "og:url", content: `${SITE_URL}/search` },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary" },
+        { name: "twitter:title", content: title },
+        { name: "twitter:description", content: description },
+      ],
+    };
+  },
   component: SearchPage,
   errorComponent: ({ error }) => (
     <AppShell>

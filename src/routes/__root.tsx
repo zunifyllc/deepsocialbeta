@@ -10,12 +10,37 @@ import {
 import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
+import { SITE_URL } from "@/lib/site";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "@/hooks/use-auth";
 import { ThemeProvider } from "@/hooks/use-theme";
 import { Toaster } from "@/components/ui/sonner";
 import { InstallApp } from "@/components/install-app";
 
+const GLOBAL_JSON_LD = JSON.stringify({
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": `${SITE_URL}/#website`,
+      url: SITE_URL,
+      name: "DeepSocial",
+      description: "DeepSocial — share posts, follow people and join the conversation.",
+      potentialAction: {
+        "@type": "SearchAction",
+        target: `${SITE_URL}/search?q={search_term_string}`,
+        "query-input": "required name=search_term_string",
+      },
+    },
+    {
+      "@type": "Organization",
+      "@id": `${SITE_URL}/#organization`,
+      name: "DeepSocial",
+      url: SITE_URL,
+      logo: `${SITE_URL}/icons/apple-touch-icon.png`,
+    },
+  ],
+}).replace(/</g, "\\u003c");
 
 function NotFoundComponent() {
   return (
@@ -90,11 +115,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "theme-color", content: "#ffffff" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
       { name: "apple-mobile-web-app-title", content: "DeepSocial" },
+      { property: "og:site_name", content: "DeepSocial" },
       { property: "og:title", content: "DeepSocial" },
       { property: "og:description", content: "DeepSocial — share posts, follow people and join the conversation." },
       { property: "og:type", content: "website" },
+      { property: "og:image", content: `${SITE_URL}/icons/apple-touch-icon.png` },
       { name: "twitter:card", content: "summary_large_image" },
       { name: "twitter:site", content: "@DeepSocial" },
+      { name: "twitter:image", content: `${SITE_URL}/icons/apple-touch-icon.png` },
     ],
     links: [
       {
@@ -104,6 +132,12 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "icon", href: "/favicon.svg", type: "image/svg+xml", sizes: "any" },
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png", sizes: "180x180" },
+    ],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: GLOBAL_JSON_LD,
+      },
     ],
   }),
   shellComponent: RootShell,
