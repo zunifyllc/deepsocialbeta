@@ -37,7 +37,7 @@ export function TrendingPanel() {
           </Link>
         ))}
       </div>
-      <Link to="/explore" search={{hashtag:""}} className="mt-4 block text-sm text-primary hover:underline">Show more</Link>
+      <Link to="/explore" className="mt-4 block text-sm text-primary hover:underline">Show more</Link>
     </div>
   );
 }

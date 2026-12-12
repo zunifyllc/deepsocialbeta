@@ -4,7 +4,7 @@ import { Fragment } from "react";
 import { SITE_URL } from "@/lib/site";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { zodValidator, fallback } from "@tanstack/zod-adapter";
+import { zodValidator } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { Search as SearchIcon, Loader2 } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
@@ -18,18 +18,18 @@ const PAGE_SIZE = 10;
 const TABS = ["top", "latest", "people"] as const;
 
 const searchSchema = z.object({
-  q: fallback(z.string(), "").default(""),
-  tab: fallback(z.string(), "top").default("top"),
-  page: fallback(z.number().int(), 0).default(0),
+  q: z.string().optional().catch(undefined),
+  tab: z.string().optional().catch(undefined),
+  page: z.coerce.number().int().optional().catch(undefined),
 });
 
 export const Route = createFileRoute("/search")({
   staticData: { sitemap: true },
   validateSearch: zodValidator(searchSchema),
   loaderDeps: ({ search }) => ({
-    q: search["q"],
-    tab: search["tab"],
-    page: search["page"],
+    q: search.q ?? "",
+    tab: search.tab ?? "top",
+    page: search.page ?? 0,
   }),
   loader: ({ deps }) => {
     const query = deps.q.slice(0, 100).trim();
@@ -76,7 +76,7 @@ export const Route = createFileRoute("/search")({
 });
 
 function SearchPage() {
-  const { q, tab, page } = Route.useSearch();
+  const { q = "", tab = "top", page = 0 } = Route.useSearch();
   const navigate = useNavigate({ from: "/search" });
 
   const query = q.slice(0, 100).trim();
@@ -110,7 +110,7 @@ function SearchPage() {
           {TABS.map((t) => (
             <button
               key={t}
-              onClick={() => navigate({ search: (prev: { q: string; tab: string; page: number }) => ({ ...prev, tab: t, page: 0 }) })}
+              onClick={() => navigate({ search: (prev) => ({ ...prev, tab: t, page: 0 }) })}
               className={`relative flex-1 py-3 text-sm capitalize transition-colors hover:bg-accent/50 ${
                 activeTab === t ? "font-bold text-foreground" : "text-muted-foreground"
               }`}
@@ -124,7 +124,7 @@ function SearchPage() {
         </div>
       </div>
 
-      {activeTab === "people" && <PeopleDirectory query={query} page={safePage} onPageChange={next=>void navigate({search:(prev:{q:string;tab:string;page:number})=>({...prev,page:next})})} />}
+      {activeTab === "people" && <PeopleDirectory query={query} page={safePage} onPageChange={next=>void navigate({search:(prev)=>({...prev,page:next})})} />}
       {activeTab !== "people" && !query && (
         <div className="flex flex-col items-center justify-center px-4 py-20 text-center text-muted-foreground">
           <SearchIcon className="h-12 w-12" />
@@ -185,7 +185,7 @@ function SearchPage() {
                   <div className="flex items-center justify-between p-4">
                     <button
                       disabled={safePage === 0}
-                      onClick={() => navigate({ search: (prev: { q: string; tab: string; page: number }) => ({ ...prev, page: safePage - 1 }) })}
+                      onClick={() => navigate({ search: (prev) => ({ ...prev, page: safePage - 1 }) })}
                       className="rounded-full border border-border px-4 py-2 text-sm font-semibold disabled:opacity-40"
                     >
                       Previous
@@ -193,7 +193,7 @@ function SearchPage() {
                     <span className="text-sm text-muted-foreground">Page {safePage + 1}</span>
                     <button
                       disabled={posts.length < PAGE_SIZE}
-                      onClick={() => navigate({ search: (prev: { q: string; tab: string; page: number }) => ({ ...prev, page: safePage + 1 }) })}
+                      onClick={() => navigate({ search: (prev) => ({ ...prev, page: safePage + 1 }) })}
                       className="rounded-full border border-border px-4 py-2 text-sm font-semibold disabled:opacity-40"
                     >
                       Next

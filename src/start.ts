@@ -2,12 +2,42 @@ import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/r
 
 import { renderErrorPage } from "./lib/error-page";
 
-// SSR and server-function responses may contain viewer-specific content.
-const privacyCacheMiddleware = createMiddleware().server(async ({ next }) => {
-  const {setResponseHeader}=await import("@tanstack/react-start/server");
-  setResponseHeader("Cache-Control","private, no-store, max-age=0");
-  setResponseHeader("CDN-Cache-Control","no-store");
-  setResponseHeader("Vercel-CDN-Cache-Control","no-store");
+const PRIVATE_CACHE_PREFIXES = [
+  "/home",
+  "/auth",
+  "/admin",
+  "/settings",
+  "/notifications",
+  "/messages",
+  "/bookmarks",
+  "/lists",
+  "/analytics",
+  "/compose",
+  "/api",
+  "/_server",
+];
+
+// Cache cookie-less public GET pages at the Vercel Edge for Googlebot & guests;
+// keep authenticated requests, server functions, and private routes strictly no-store.
+const privacyCacheMiddleware = createMiddleware().server(async ({ request, next, handlerType }) => {
+  const { setResponseHeader } = await import("@tanstack/react-start/server");
+  const path = new URL(request.url).pathname;
+  const hasAuthHeader =
+    Boolean(request.headers.get("cookie")) || Boolean(request.headers.get("authorization"));
+  const isPrivatePath =
+    path === "/" ||
+    PRIVATE_CACHE_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+
+  if (handlerType !== "serverFn" && request.method === "GET" && !hasAuthHeader && !isPrivatePath) {
+    setResponseHeader("Cache-Control", "public, max-age=0, must-revalidate");
+    setResponseHeader("CDN-Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
+    setResponseHeader("Vercel-CDN-Cache-Control", "public, s-maxage=60, stale-while-revalidate=300");
+    setResponseHeader("Vary", "Cookie, Authorization");
+  } else {
+    setResponseHeader("Cache-Control", "private, no-store, max-age=0");
+    setResponseHeader("CDN-Cache-Control", "no-store");
+    setResponseHeader("Vercel-CDN-Cache-Control", "no-store");
+  }
   return next();
 });
 

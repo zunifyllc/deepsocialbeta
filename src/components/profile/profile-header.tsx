@@ -16,6 +16,19 @@ import { useQuery } from "@tanstack/react-query";
 import { getFollowStatus } from "@/lib/follows.functions";
 import { PrivacyMenu, useRelationshipState } from "./privacy-menu";
 
+function normalizeExternalUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
 interface Profile {
   id: string;
   username: string;
@@ -66,7 +79,11 @@ export function ProfileHeader({
   return (
     <div className="border-b border-border">
       <div className="sticky top-0 z-10 flex items-center gap-4 bg-background/80 px-4 py-2 backdrop-blur-md">
-        <Link to="/home" className="rounded-full p-2 transition-colors hover:bg-accent">
+        <Link
+          to={user ? "/home" : "/explore"}
+          className="rounded-full p-2 transition-colors hover:bg-accent"
+          aria-label={user ? "Back to home" : "Back to explore"}
+        >
           <ArrowLeft className="h-5 w-5" />
         </Link>
         <div>
@@ -80,6 +97,7 @@ export function ProfileHeader({
           <ResilientImage
             src={profile.banner_url}
             alt=""
+            loading="eager"
             className="h-full w-full object-cover"
           />
         )}
@@ -92,6 +110,7 @@ export function ProfileHeader({
             <ResilientImage
               src={profile.avatar_url}
               alt={profile.display_name ?? profile.username}
+              loading="eager"
               className="h-full w-full object-cover"
             />
           ) : (
@@ -168,17 +187,20 @@ export function ProfileHeader({
               {profile.location}
             </span>
           )}
-          {profile.website && (
-            <a
-              href={profile.website}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1 text-primary hover:underline"
-            >
-              <LinkIcon className="h-4 w-4" />
-              {profile.website.replace(/^https?:\/\//, "")}
-            </a>
-          )}
+          {(() => {
+            const safeWebsiteUrl = profile.website ? normalizeExternalUrl(profile.website) : null;
+            return safeWebsiteUrl ? (
+              <a
+                href={safeWebsiteUrl}
+                target="_blank"
+                rel="noopener noreferrer ugc nofollow"
+                className="flex items-center gap-1 text-primary hover:underline"
+              >
+                <LinkIcon className="h-4 w-4" />
+                {safeWebsiteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "")}
+              </a>
+            ) : null;
+          })()}
           <span className="flex items-center gap-1">
             <Calendar className="h-4 w-4" />
             Joined {format(new Date(profile.created_at), "MMMM yyyy")}

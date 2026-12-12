@@ -3,7 +3,7 @@ import { FeedAdsAfter } from "@/components/ads/feed-ads";
 import { SITE_URL } from "@/lib/site";
 import { Link, createFileRoute } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { zodValidator, fallback } from "@tanstack/zod-adapter";
+import { zodValidator } from "@tanstack/zod-adapter";
 import { z } from "zod";
 import { AppShell } from "@/components/layout/app-shell";
 import { SearchBox } from "@/components/search/search-box";
@@ -16,7 +16,7 @@ import {FeedMore} from "@/components/posts/feed-more";
 import { useServerFn } from "@tanstack/react-start";
 
 const searchSchema = z.object({
-  hashtag: fallback(z.string(), "").default(""),
+  hashtag: z.string().optional().catch(undefined),
 });
 
 function normalizeHashtag(raw: string): string {
@@ -27,7 +27,7 @@ function normalizeHashtag(raw: string): string {
 export const Route = createFileRoute("/explore")({
   staticData: { sitemap: true },
   validateSearch: zodValidator(searchSchema),
-  loaderDeps: ({ search }) => ({ hashtag: search["hashtag"] }),
+  loaderDeps: ({ search }) => ({ hashtag: search.hashtag ?? "" }),
   loader: async ({ context, deps }) => {
     const validTag = normalizeHashtag(deps.hashtag);
     const page = await getFeedPage({
@@ -85,7 +85,7 @@ export const Route = createFileRoute("/explore")({
 function ExplorePage() {
   const queryClient = useQueryClient();
   const { hashtag } = Route.useSearch();
-  const tag = normalizeHashtag(hashtag);
+  const tag = normalizeHashtag(hashtag ?? "");
   const feed = useFeedPages(
     ["explore", tag],
     tag ? { mode: "hashtag", hashtag: tag } : { mode: "global" },
@@ -101,7 +101,7 @@ function ExplorePage() {
   return (
     <AppShell>
       <div className="sticky top-0 z-10 border-b border-border bg-background/80 px-4 py-3 backdrop-blur-md">
-        <div className="mb-3 flex items-center justify-between gap-2"><h1 className="text-xl font-bold">{tag ? `Posts with #${tag}` : "Explore"}</h1><Link to="/search" search={{q:"",tab:"people",page:0}} className="flex shrink-0 items-center gap-1 rounded-full border border-border px-3 py-2 text-sm font-semibold hover:bg-accent"><Users className="h-4 w-4"/>Find people</Link></div>
+        <div className="mb-3 flex items-center justify-between gap-2"><h1 className="text-xl font-bold">{tag ? `Posts with #${tag}` : "Explore"}</h1><Link to="/search" search={{ tab: "people" }} className="flex shrink-0 items-center gap-1 rounded-full border border-border px-3 py-2 text-sm font-semibold hover:bg-accent"><Users className="h-4 w-4"/>Find people</Link></div>
         <SearchBox />
       </div>
 
