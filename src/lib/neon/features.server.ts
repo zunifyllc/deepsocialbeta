@@ -49,9 +49,9 @@ export async function findPeopleNeon(term:string,hidden:string[],viewer:string|n
 
 export async function searchPosts(term: string, hidden: string[], sort: string, limit: number, offset: number) {
   const pattern = `%${escapeLike(term)}%`;
-  const order = sort === "latest" ? "p.created_at desc" : "p.like_count desc, p.created_at desc";
+  const order = sort === "latest" ? "p.created_at desc" : "((coalesce(p.repost_count, 0) * 4.0 + coalesce(p.reply_count, 0) * 3.0 + coalesce(p.like_count, 0) * 1.5 + 1.0) / power(greatest(extract(epoch from (now() - p.created_at)) / 3600.0, 0.0) + 2.0, 1.2)) desc, p.created_at desc";
   return q(
-    `select ${POST_COLUMNS} ${FROM_POSTS} where p.status = 'published' and p.content ilike $2 and ${notHidden("p.author_id", 1)}
+    `select ${POST_COLUMNS} ${FROM_POSTS} where p.status = 'published' and p.parent_post_id is null and p.content ilike $2 and ${notHidden("p.author_id", 1)}
      order by ${order} limit $3 offset $4`,
     [hidden, pattern, limit, offset],
   );
@@ -70,12 +70,7 @@ export async function hashtagPosts(tag: string, limit: number, offset: number, h
 
 export async function trendingHashtags(limit: number, hidden: string[]) {
   return q<{ hashtag: string; post_count: number | string }>(
-    `select lower(t.tag[1]) as hashtag, count(distinct p.id) as post_count
-     from public.posts p
-     cross join lateral regexp_matches(p.content, '(?:^|[^A-Za-z0-9_])#([A-Za-z0-9_]{2,50})(?![A-Za-z0-9_])', 'g') as t(tag)
-     where p.status='published' and p.created_at > now()-interval '24 hours'
-       and ${notHidden("p.author_id",2)}
-     group by lower(t.tag[1]) order by post_count desc, hashtag asc limit $1`,
+    `select lower(t.tag[1]) as hashtag, count(distinct p.id) as post_count from public.posts p cross join lateral regexp_matches(p.content, '(?:^|[^A-Za-z0-9_])#([A-Za-z0-9_]{2,50})(?![A-Za-z0-9_])', 'g') as t(tag) where p.status='published' and p.created_at > now() - interval '7 days' and ${notHidden("p.author_id",2)} group by lower(t.tag[1]) order by (case when max(p.created_at) > now() - interval '24 hours' then 1 else 0 end) desc, sum(1 + coalesce(p.like_count, 0) * 0.5 + coalesce(p.reply_count, 0) + coalesce(p.repost_count, 0) * 1.5) desc, post_count desc, hashtag asc limit $1`,
     [limit, hidden],
   );
 }
