@@ -133,6 +133,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png", sizes: "180x180" },
       { rel: "preconnect", href: "https://js.wpadmngr.com", crossOrigin: "anonymous" },
+      { rel: "preconnect", href: "https://na.nawpush.com", crossOrigin: "anonymous" },
+      { rel: "preconnect", href: "https://js.onclckbnr.com", crossOrigin: "anonymous" },
       { rel: "dns-prefetch", href: "https://js.wpadmngr.com" },
       { rel: "preload", as: "script", href: "https://js.wpadmngr.com/static/adManager.js" },
     ],

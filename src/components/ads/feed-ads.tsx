@@ -100,6 +100,11 @@ function OnClickABannerSlot({ spot }: { spot: FeedBannerSpot }) {
     };
 
     const observer = new MutationObserver(() => {
+      // Prevent duplicate iframes when a later slot triggers an adManager rescan
+      const iframes = node.querySelectorAll("iframe");
+      for (let i = 1; i < iframes.length; i += 1) {
+        iframes[i]?.remove();
+      }
       markIfFilled();
     });
     observer.observe(node, { childList: true, subtree: true, characterData: true });
@@ -166,6 +171,7 @@ function OnClickABannerSlot({ spot }: { spot: FeedBannerSpot }) {
       <div
         key={activeSpot}
         ref={slotRef}
+        data-clickadilla-banner={activeSpot}
         data-banner-id={activeSpot}
         className="relative z-10 flex min-h-[250px] w-[300px] max-w-full items-center justify-center overflow-hidden"
         style={{ width: 300, minHeight: 250 }}
