@@ -46,7 +46,9 @@ export const Route = createFileRoute("/sitemap.xml")({
             const rows = await q<{ username: string; updated_at: string | null }>(
               `select username, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as updated_at
                from public.profiles
-               where username is not null and length(trim(username)) > 0
+               where username is not null
+                 and length(trim(username)) > 0
+                 and username !~* '^qa[a-f0-9]{10,}$'
                order by username asc limit $1 offset $2`,
               [pageSize, offset],
             );
@@ -74,7 +76,9 @@ export const Route = createFileRoute("/sitemap.xml")({
               `select po.id, to_char(coalesce(po.updated_at, po.created_at) at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as updated_at
                from public.posts po
                inner join public.profiles pr on pr.id = po.author_id
-               where po.status = 'published' and po.parent_post_id is null
+               where po.status = 'published'
+                 and po.parent_post_id is null
+                 and pr.username !~* '^qa[a-f0-9]{10,}$'
                order by po.created_at desc, po.id asc limit $1 offset $2`,
               [pageSize, offset],
             );
@@ -92,6 +96,19 @@ export const Route = createFileRoute("/sitemap.xml")({
             }
           }
         }
+
+        // Active public hashtags -> /explore?hashtag=<tag>
+        try {
+          const { trendingHashtags } = await import("@/lib/neon/features.server");
+          const tags = await trendingHashtags(50, []);
+          for (const row of tags) {
+            if (entries.length >= MAX_SITEMAP_URLS) break;
+            const cleaned = row.hashtag?.trim().replace(/^#/, "");
+            if (cleaned && /^[a-z0-9_]{2,50}$/i.test(cleaned)) {
+              entries.push({ path: `/explore?hashtag=${encodeURIComponent(cleaned)}` });
+            }
+          }
+        } catch {}
 
         if (entries.length === 0) {
           return new Response(

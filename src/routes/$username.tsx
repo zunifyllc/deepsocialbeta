@@ -9,6 +9,7 @@ import { FeedAdsAfter, InlineOnClickAAd } from "@/components/ads/feed-ads";
 import { getProfileByUsername, getPinnedPost } from "@/lib/profiles.functions";
 import { getUserLikedPosts, deletePost } from "@/lib/posts.functions";
 import { getFollowCounts } from "@/lib/follows.functions";
+import { getFeedPage, type FeedCursor } from "@/lib/feed-page.functions";
 import {useFeedPages} from "@/hooks/use-feed-pages";
 import {FeedMore} from "@/components/posts/feed-more";
 import type { ProfileTab } from "@/components/profile/profile-header";
@@ -16,6 +17,21 @@ import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/hooks/use-auth";
 import { recordProfileVisit } from "@/lib/analytics.functions";
 import { useRelationshipState } from "@/components/profile/privacy-menu";
+
+const QA_TEST_USERNAME_RE = /^qa[a-f0-9]{10,}$/i;
+
+function normalizeWebsiteUrl(raw: string | null | undefined): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  const candidate = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const parsed = new URL(candidate);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
 
 function serializeJsonLd(data: Record<string, unknown>) {
   return JSON.stringify(data).replace(/</g, "\\u003c");
@@ -26,13 +42,25 @@ export const Route = createFileRoute("/$username")({
   loader: async ({ params, context }) => {
     const profile = await getProfileByUsername({ data: { username: params.username } });
     if (!profile) throw notFound();
-    const counts = await context.queryClient.ensureQueryData(followCountsQueryOptions(profile.id));
+    const [counts, initialPostsPage] = await Promise.all([
+      context.queryClient.ensureQueryData(followCountsQueryOptions(profile.id)),
+      getFeedPage({ data: { mode: "profile", userId: profile.id } }),
+    ]);
+    context.queryClient.setQueryData(
+      ["user-posts", profile.id, "profile", initialPostsPage.scope],
+      {
+        pages: [initialPostsPage],
+        pageParams: [null as FeedCursor | null],
+      },
+    );
     return { profile, counts };
   },
   head: ({ loaderData, params }) => {
     const profile = loaderData?.profile;
     const counts = loaderData?.counts;
     const username = profile?.username ?? params.username;
+    const isQaTestAccount = QA_TEST_USERNAME_RE.test(username);
+    const safeWebsiteUrl = normalizeWebsiteUrl(profile?.website);
     const url = `${SITE_URL}/${username}`;
     const displayName = profile?.display_name?.trim() || `@${username}`;
     const title = profile
@@ -49,7 +77,7 @@ export const Route = createFileRoute("/$username")({
       profile?.banner_url ||
       `${SITE_URL}/icons/apple-touch-icon.png`;
 
-    const scripts = profile
+    const scripts = profile && !isQaTestAccount
       ? [
           {
             type: "application/ld+json",
@@ -69,7 +97,7 @@ export const Route = createFileRoute("/$username")({
                 ...(cleanBio ? { description: cleanBio } : {}),
                 url,
                 ...(profile.avatar_url ? { image: profile.avatar_url } : {}),
-                ...(profile.website ? { sameAs: [profile.website] } : {}),
+                ...(safeWebsiteUrl ? { sameAs: [safeWebsiteUrl] } : {}),
                 interactionStatistic: [
                   {
                     "@type": "InteractionCounter",
@@ -88,6 +116,7 @@ export const Route = createFileRoute("/$username")({
       meta: [
         { title },
         { name: "description", content: description },
+        ...(isQaTestAccount ? [{ name: "robots", content: "noindex, nofollow" }] : []),
         { property: "og:type", content: "profile" },
         { property: "og:url", content: url },
         { property: "og:title", content: title },
