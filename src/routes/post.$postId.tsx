@@ -1,5 +1,5 @@
 import { SITE_URL } from "@/lib/site";
-import { useEffect } from "react";
+import { Fragment, useEffect } from "react";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
 import { recordPostImpression } from "@/lib/analytics.functions";
@@ -9,6 +9,7 @@ import { Link } from "@tanstack/react-router";
 import { AppShell } from "@/components/layout/app-shell";
 import { PostCard } from "@/components/posts/post-card";
 import { PostComposer } from "@/components/posts/post-composer";
+import { FeedAdsAfter, InlineOnClickAAd } from "@/components/ads/feed-ads";
 import { getPost, getReplies, deletePost } from "@/lib/posts.functions";
 import { useServerFn } from "@tanstack/react-start";
 
@@ -153,13 +154,15 @@ function PostDetailPage() {
   return (
     <AppShell>
       <div className="sticky top-0 z-10 flex items-center gap-4 border-b border-border bg-background/80 px-4 py-2 backdrop-blur-md">
-        <Link to="/home" className="rounded-full p-2 transition-colors hover:bg-accent">
+        <Link to={user ? "/home" : "/explore"} className="rounded-full p-2 transition-colors hover:bg-accent">
           <ArrowLeft className="h-5 w-5" />
         </Link>
         <h1 className="text-xl font-bold">Post</h1>
       </div>
 
       <PostCard post={post} showReply={false} onDelete={handleDelete} />
+
+      <InlineOnClickAAd testId="post-detail-onclicka-ad" />
 
       <div className="border-b border-border">
         <PostComposer
@@ -171,8 +174,11 @@ function PostDetailPage() {
       </div>
 
       <div>
-        {replies?.map((reply) => (
-          <PostCard key={reply.id} post={reply} onDelete={handleDelete} />
+        {replies?.map((reply, index) => (
+          <Fragment key={reply.id}>
+            <PostCard post={reply} onDelete={handleDelete} />
+            <FeedAdsAfter position={index + 1} />
+          </Fragment>
         ))}
         {replies?.length === 0 && (
           <div className="p-8 text-center text-muted-foreground">

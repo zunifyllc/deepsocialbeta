@@ -266,3 +266,36 @@ export function SidebarOnClickAAd() {
     </aside>
   );
 }
+
+export function InlineOnClickAAd({
+  slotIndex = 0,
+  testId = "inline-onclicka-ad",
+}: {
+  slotIndex?: number;
+  testId?: string;
+}) {
+  const settings = usePlatformSettings();
+  const consent = useAdConsent();
+  const live = useProduction();
+  const spot = ONCLICKA_FEED_SPOTS[Math.abs(slotIndex) % ONCLICKA_FEED_SPOTS.length]!;
+  const eligible =
+    live &&
+    consent !== "declined" &&
+    settings.ads_enabled &&
+    settings.rectangle_enabled;
+  if (!eligible) return null;
+
+  return (
+    <aside
+      aria-label="Advertisement"
+      data-testid={testId}
+      data-banner-spot={spot}
+      className="flex min-h-[280px] flex-col items-center border-b border-border py-3"
+    >
+      <span className="mb-1 text-[10px] uppercase tracking-wide text-muted-foreground">
+        Advertisement
+      </span>
+      <OnClickABannerSlot spot={spot} />
+    </aside>
+  );
+}

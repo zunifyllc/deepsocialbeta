@@ -5,7 +5,7 @@ type Props={src:string|null|undefined;alt:string;className?:string;fallback?:Rea
 export function ResilientImage(props:Props){
  return <ImageAttempt key={props.src??""} {...props}/>;
 }
-function ImageAttempt({src,alt,className,fallback,loading="eager"}:Props){
+function ImageAttempt({src,alt,className,fallback,loading="lazy"}:Props){
  const [attempt,setAttempt]=useState(0),[failed,setFailed]=useState(false);
  useEffect(()=>{if(!failed||attempt!==0)return;const t=window.setTimeout(()=>{setAttempt(1);setFailed(false);},1000);return()=>window.clearTimeout(t);},[failed,attempt]);
  if(!src||failed)return <>{fallback??<span role={alt?"img":undefined} aria-label={alt||undefined} className="flex h-full w-full items-center justify-center bg-muted text-xs font-semibold text-muted-foreground">{alt?alt.charAt(0).toUpperCase():""}</span>}</>;

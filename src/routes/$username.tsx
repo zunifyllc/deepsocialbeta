@@ -1,10 +1,11 @@
 import { SITE_URL } from "@/lib/site";
 import { createFileRoute, notFound } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useSuspenseQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AppShell } from "@/components/layout/app-shell";
 import { ProfileHeader } from "@/components/profile/profile-header";
 import { PostCard } from "@/components/posts/post-card";
+import { FeedAdsAfter, InlineOnClickAAd } from "@/components/ads/feed-ads";
 import { getProfileByUsername, getPinnedPost } from "@/lib/profiles.functions";
 import { getUserLikedPosts, deletePost } from "@/lib/posts.functions";
 import { getFollowCounts } from "@/lib/follows.functions";
@@ -207,15 +208,22 @@ function ProfilePage() {
             <p className="mt-2">Only {profile.username} can see the posts they liked.</p>
           </div>
         ) : (
-          filteredPosts?.map((post) => (
-            <PostCard
-              key={post.feedKey ?? post.id}
-              post={post}
-              onDelete={handleDelete}
-              onPinChange={invalidatePinned}
-              onRepostChange={invalidateFeeds}
-            />
-          ))
+          <>
+            {filteredPosts?.map((post, index) => (
+              <Fragment key={post.feedKey ?? post.id}>
+                <PostCard
+                  post={post}
+                  onDelete={handleDelete}
+                  onPinChange={invalidatePinned}
+                  onRepostChange={invalidateFeeds}
+                />
+                <FeedAdsAfter position={index + 1} />
+              </Fragment>
+            ))}
+            {filteredPosts && filteredPosts.length > 0 && filteredPosts.length < 5 && (
+              <InlineOnClickAAd slotIndex={1} testId="profile-inline-onclicka-ad" />
+            )}
+          </>
         )}
         {activeTab!=="likes"&&feed.isPending&&<p className="p-8 text-center text-muted-foreground">Loading posts…</p>}
         {activeTab!=="likes"&&feed.isError&&!feed.isFetchNextPageError&&<p role="alert" className="p-4 text-center">Could not load posts. <button className="underline" onClick={()=>void feed.refetch()}>Retry</button></p>}

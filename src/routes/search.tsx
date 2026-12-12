@@ -1,5 +1,6 @@
 import { VerificationBadge } from "@/components/ui/verification-badge";
 import {ResilientImage} from "@/components/ui/resilient-image";
+import { Fragment } from "react";
 import { SITE_URL } from "@/lib/site";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -9,6 +10,7 @@ import { Search as SearchIcon, Loader2 } from "lucide-react";
 import { AppShell } from "@/components/layout/app-shell";
 import { SearchBox } from "@/components/search/search-box";
 import { PostCard } from "@/components/posts/post-card";
+import { FeedAdsAfter, InlineOnClickAAd } from "@/components/ads/feed-ads";
 import { searchAll } from "@/lib/search.functions";
 import { PeopleDirectory } from "@/components/search/people-directory";
 
@@ -171,9 +173,15 @@ function SearchPage() {
 
               {posts.length > 0 ? (
                 <div>
-                  {posts.map((post) => (
-                    <PostCard key={post.feedKey ?? post.id} post={post} />
+                  {posts.map((post, index) => (
+                    <Fragment key={post.feedKey ?? post.id}>
+                      <PostCard post={post} />
+                      <FeedAdsAfter position={index + 1} />
+                    </Fragment>
                   ))}
+                  {posts.length > 0 && posts.length < 5 && (
+                    <InlineOnClickAAd slotIndex={2} testId="search-inline-onclicka-ad" />
+                  )}
                   <div className="flex items-center justify-between p-4">
                     <button
                       disabled={safePage === 0}
