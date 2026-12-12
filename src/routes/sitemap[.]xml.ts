@@ -97,19 +97,6 @@ export const Route = createFileRoute("/sitemap.xml")({
           }
         }
 
-        // Active public hashtags -> /explore?hashtag=<tag>
-        try {
-          const { trendingHashtags } = await import("@/lib/neon/features.server");
-          const tags = await trendingHashtags(50, []);
-          for (const row of tags) {
-            if (entries.length >= MAX_SITEMAP_URLS) break;
-            const cleaned = row.hashtag?.trim().replace(/^#/, "");
-            if (cleaned && /^[a-z0-9_]{2,50}$/i.test(cleaned)) {
-              entries.push({ path: `/explore?hashtag=${encodeURIComponent(cleaned)}` });
-            }
-          }
-        } catch {}
-
         if (entries.length === 0) {
           return new Response(
             'No pages are included in this sitemap. Check route decisions and ancestor exclusions. Setting "exclude-subtree" on the root excludes the entire site.',
