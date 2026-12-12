@@ -12,24 +12,116 @@ import { PostComposer } from "@/components/posts/post-composer";
 import { getPost, getReplies, deletePost } from "@/lib/posts.functions";
 import { useServerFn } from "@tanstack/react-start";
 
+function serializeJsonLd(data: Record<string, unknown>) {
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
 export const Route = createFileRoute("/post/$postId")({
   staticData: { sitemap: true },
-  head: ({ params }: { params: { postId: string } }) => ({
-    links: [{ rel: "canonical", href: `${SITE_URL}/post/${params.postId}` }],
-    meta: [
-      { property: "og:url", content: `${SITE_URL}/post/${params.postId}` },
-      { title: "Post / DeepSocial" },
-      { name: "description", content: "View post on DeepSocial." },
-      { property: "og:title", content: "Post / DeepSocial" },
-      { property: "og:description", content: "View post on DeepSocial." },
-    ],
-  }),
   loader: async ({ params, context }) => {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(params.postId)) throw notFound();
     const post = await getPost({ data: { postId: params.postId } });
     if (!post) throw notFound();
     await context.queryClient.ensureQueryData(repliesQueryOptions(params.postId));
     return { post };
+  },
+  head: ({ loaderData, params }) => {
+    const post = loaderData?.post;
+    const url = `${SITE_URL}/post/${params.postId}`;
+    const authorName =
+      post?.author?.display_name?.trim() ||
+      (post?.author?.username ? `@${post.author.username}` : "DeepSocial");
+    const cleanText = (post?.content ?? "").replace(/\s+/g, " ").trim();
+    const titleSnippet =
+      cleanText.length > 60 ? `${cleanText.slice(0, 57)}…` : cleanText;
+    const description =
+      cleanText.length > 155
+        ? `${cleanText.slice(0, 152)}…`
+        : cleanText || `View post by ${authorName} on DeepSocial.`;
+    const title = post
+      ? titleSnippet
+        ? `${authorName} on DeepSocial: "${titleSnippet}"`
+        : `${authorName} on DeepSocial`
+      : "Post / DeepSocial";
+    const image =
+      post?.media_urls?.[0] ||
+      post?.author?.avatar_url ||
+      `${SITE_URL}/icons/apple-touch-icon.png`;
+
+    const scripts = post
+      ? [
+          {
+            type: "application/ld+json",
+            children: serializeJsonLd({
+              "@context": "https://schema.org",
+              "@type": "SocialMediaPosting",
+              "@id": url,
+              url,
+              headline: titleSnippet || `${authorName} on DeepSocial`,
+              ...(cleanText ? { articleBody: cleanText } : {}),
+              datePublished: post.created_at,
+              dateModified: post.updated_at || post.created_at,
+              ...(post.media_urls?.length ? { image: post.media_urls } : {}),
+              ...(post.author
+                ? {
+                    author: {
+                      "@type": "Person",
+                      name: post.author.display_name || post.author.username,
+                      alternateName: `@${post.author.username}`,
+                      url: `${SITE_URL}/${post.author.username}`,
+                      ...(post.author.avatar_url
+                        ? { image: post.author.avatar_url }
+                        : {}),
+                    },
+                  }
+                : {}),
+              interactionStatistic: [
+                {
+                  "@type": "InteractionCounter",
+                  interactionType: "https://schema.org/LikeAction",
+                  userInteractionCount: post.like_count ?? 0,
+                },
+                {
+                  "@type": "InteractionCounter",
+                  interactionType: "https://schema.org/CommentAction",
+                  userInteractionCount: post.reply_count ?? 0,
+                },
+                {
+                  "@type": "InteractionCounter",
+                  interactionType: "https://schema.org/ShareAction",
+                  userInteractionCount: post.repost_count ?? 0,
+                },
+              ],
+              publisher: {
+                "@type": "Organization",
+                name: "DeepSocial",
+                url: SITE_URL,
+              },
+            }),
+          },
+        ]
+      : [];
+
+    return {
+      links: [{ rel: "canonical", href: url }],
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:type", content: "article" },
+        { property: "og:url", content: url },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:image", content: image },
+        {
+          name: "twitter:card",
+          content: post?.media_urls?.[0] ? "summary_large_image" : "summary",
+        },
+        { name: "twitter:title", content: title },
+        { name: "twitter:description", content: description },
+        { name: "twitter:image", content: image },
+      ],
+      scripts,
+    };
   },
   component: PostDetailPage,
 });

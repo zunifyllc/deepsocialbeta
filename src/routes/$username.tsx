@@ -16,23 +16,93 @@ import { useAuth } from "@/hooks/use-auth";
 import { recordProfileVisit } from "@/lib/analytics.functions";
 import { useRelationshipState } from "@/components/profile/privacy-menu";
 
+function serializeJsonLd(data: Record<string, unknown>) {
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
 export const Route = createFileRoute("/$username")({
   staticData: { sitemap: true },
-  head: ({ params }: { params: { username: string } }) => ({
-    links: [{ rel: "canonical", href: `${SITE_URL}/${params.username}` }],
-    meta: [
-      { property: "og:url", content: `${SITE_URL}/${params.username}` },
-      { title: "Profile / DeepSocial" },
-      { name: "description", content: "View profile on DeepSocial." },
-      { property: "og:title", content: "Profile / DeepSocial" },
-      { property: "og:description", content: "View profile on DeepSocial." },
-    ],
-  }),
   loader: async ({ params, context }) => {
     const profile = await getProfileByUsername({ data: { username: params.username } });
     if (!profile) throw notFound();
-    await context.queryClient.ensureQueryData(followCountsQueryOptions(profile.id));
-    return { profile };
+    const counts = await context.queryClient.ensureQueryData(followCountsQueryOptions(profile.id));
+    return { profile, counts };
+  },
+  head: ({ loaderData, params }) => {
+    const profile = loaderData?.profile;
+    const counts = loaderData?.counts;
+    const username = profile?.username ?? params.username;
+    const url = `${SITE_URL}/${username}`;
+    const displayName = profile?.display_name?.trim() || `@${username}`;
+    const title = profile
+      ? `${displayName} (@${username}) / DeepSocial`
+      : `@${params.username} / DeepSocial`;
+    const cleanBio = (profile?.bio ?? "").replace(/\s+/g, " ").trim();
+    const description = cleanBio
+      ? cleanBio.length > 155
+        ? `${cleanBio.slice(0, 152)}…`
+        : cleanBio
+      : `View ${displayName} (@${username}) on DeepSocial.`;
+    const image =
+      profile?.avatar_url ||
+      profile?.banner_url ||
+      `${SITE_URL}/icons/apple-touch-icon.png`;
+
+    const scripts = profile
+      ? [
+          {
+            type: "application/ld+json",
+            children: serializeJsonLd({
+              "@context": "https://schema.org",
+              "@type": "ProfilePage",
+              "@id": url,
+              url,
+              name: title,
+              dateCreated: profile.created_at,
+              dateModified: profile.updated_at || profile.created_at,
+              mainEntity: {
+                "@type": "Person",
+                name: profile.display_name || profile.username,
+                alternateName: `@${profile.username}`,
+                identifier: profile.id,
+                ...(cleanBio ? { description: cleanBio } : {}),
+                url,
+                ...(profile.avatar_url ? { image: profile.avatar_url } : {}),
+                ...(profile.website ? { sameAs: [profile.website] } : {}),
+                interactionStatistic: [
+                  {
+                    "@type": "InteractionCounter",
+                    interactionType: "https://schema.org/FollowAction",
+                    userInteractionCount: counts?.followers ?? 0,
+                  },
+                ],
+              },
+            }),
+          },
+        ]
+      : [];
+
+    return {
+      links: [{ rel: "canonical", href: url }],
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:type", content: "profile" },
+        { property: "og:url", content: url },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:image", content: image },
+        { property: "profile:username", content: username },
+        {
+          name: "twitter:card",
+          content: profile?.banner_url ? "summary_large_image" : "summary",
+        },
+        { name: "twitter:title", content: title },
+        { name: "twitter:description", content: description },
+        { name: "twitter:image", content: image },
+      ],
+      scripts,
+    };
   },
   component: ProfilePage,
 });

@@ -83,6 +83,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "google-site-verification", content: "ON4jdSpk1AU7Tazh9gKRena3THcr_jfrvK8JtHPB11g" },
       { title: "DeepSocial" },
       { name: "description", content: "DeepSocial — share posts, follow people and join the conversation." },
       { name: "author", content: "DeepSocial" },

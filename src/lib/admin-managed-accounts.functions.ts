@@ -5,13 +5,29 @@ import { requireAuth } from "@/lib/auth-middleware";
 type AdminAccountRow = { id:string; username:string; display_name:string|null; bio:string|null; location:string|null; website:string|null; avatar_url:string|null; banner_url:string|null; is_verified:boolean; account_type:"official"|"managed"; post_count:number };
 type AdminPostRow = { id:string; content:string; media_urls:string[]|null; status:string; created_at:string; edited_at:string|null };
 
+function normalizeSafeHttpUrl(raw: string | null | undefined, fieldLabel: string, allowBareDomain = false): string | null {
+  const trimmed = raw?.trim() ?? "";
+  if (!trimmed) return null;
+  const candidate = allowBareDomain && !/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed) ? `https://${trimmed}` : trimmed;
+  let parsed: URL;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    throw new Error(`Invalid ${fieldLabel}. Use a valid http:// or https:// URL.`);
+  }
+  if (!["https:", "http:"].includes(parsed.protocol) || parsed.username || parsed.password || !parsed.hostname.includes(".")) {
+    throw new Error(`Invalid ${fieldLabel}. Only safe HTTP(S) URLs are allowed.`);
+  }
+  return parsed.toString();
+}
+
 const profilePatch = z.object({
   display_name: z.string().trim().max(50).nullable().optional(),
   bio: z.string().trim().max(160).nullable().optional(),
   location: z.string().trim().max(30).nullable().optional(),
   website: z.string().trim().max(100).nullable().optional(),
-  avatar_url: z.string().url().nullable().optional(),
-  banner_url: z.string().url().nullable().optional(),
+  avatar_url: z.string().trim().max(500).nullable().optional(),
+  banner_url: z.string().trim().max(500).nullable().optional(),
 }).refine(v => Object.keys(v).length > 0, "Provide at least one profile field");
 
 async function assertAdmin(userId: string) {
@@ -64,15 +80,24 @@ export const adminUpdateManagedProfile = createServerFn({method:"POST"})
  .validator(input=>z.object({profileId:z.string().uuid(),patch:profilePatch}).parse(input))
  .handler(async({data,context})=>{
    await assertAdmin(context.userId); await assertManagedTarget(data.profileId);
-   for (const key of ["avatar_url","banner_url","website"] as const) {
-     const value=data.patch[key];
-     if(value){const u=new URL(value);if(!["https:","http:"].includes(u.protocol)||u.username||u.password)throw new Error("Only safe HTTP(S) URLs are allowed");}
+   const normalizedPatch: Record<string, string | null> = {};
+   for (const [key, raw] of Object.entries(data.patch)) {
+     if (key === "website") {
+       normalizedPatch[key] = normalizeSafeHttpUrl(raw as string | null | undefined, "website URL", true);
+     } else if (key === "avatar_url") {
+       normalizedPatch[key] = normalizeSafeHttpUrl(raw as string | null | undefined, "avatar URL", false);
+     } else if (key === "banner_url") {
+       normalizedPatch[key] = normalizeSafeHttpUrl(raw as string | null | undefined, "banner URL", false);
+     } else {
+       const trimmed = typeof raw === "string" ? raw.trim() : raw;
+       normalizedPatch[key] = trimmed ? trimmed : null;
+     }
    }
-   const cols=Object.keys(data.patch) as (keyof typeof data.patch)[];
+   const cols=Object.keys(normalizedPatch);
    const {one}=await import("./neon/core.server");
    const row=await one<{id:string;username:string;display_name:string|null;bio:string|null;location:string|null;website:string|null;avatar_url:string|null;banner_url:string|null}>(`update public.profiles set ${cols.map((c,i)=>`${c}=$${i+2}`).join(",")},updated_at=now()
      where id=$1::uuid returning id,username,display_name,bio,location,website,avatar_url,banner_url`,
-     [data.profileId,...cols.map(c=>data.patch[c]??null)]);
+     [data.profileId,...cols.map(c=>normalizedPatch[c]??null)]);
    await audit(context.userId,data.profileId,"profile.update",{fields:cols});
    return row;
  });
@@ -87,6 +112,47 @@ export const adminCreateManagedPost = createServerFn({method:"POST"})
      values($1::uuid,$2,'{}','published') returning id,content,status,created_at`,[data.profileId,data.content]);
    await audit(context.userId,data.profileId,"post.create",{postId:post?.["id"]});
    return post;
+ });
+
+export const adminBulkCreateManagedPosts = createServerFn({method:"POST"})
+ .middleware([requireAuth])
+ .validator(input=>z.object({
+   items: z.array(z.object({
+     profileId: z.string().uuid(),
+     content: z.string().trim().min(1).max(280),
+   })).min(1).max(60),
+ }).parse(input))
+ .handler(async({data,context})=>{
+   await assertAdmin(context.userId);
+   const {one,q}=await import("./neon/core.server");
+   const allowedRows=await q<{id:string;username:string}>(
+     `select p.id,p.username from public.profiles p
+      left join public.managed_page_accounts m on m.profile_id=p.id
+      where m.profile_id is not null or p.username in ('deepsocial','deepsocialsupport')`
+   );
+   const allowedMap=new Map(allowedRows.map(r=>[r.id,r.username]));
+   const published:Array<{profileId:string;username:string;postId:string}>=[];
+   const failed:Array<{profileId:string;error:string}>=[];
+   for(const item of data.items){
+     const username=allowedMap.get(item.profileId);
+     if(!username){
+       failed.push({profileId:item.profileId,error:"This account is outside the managed-account control scope"});
+       continue;
+     }
+     try{
+       const post=await one<{id:string}>(`insert into public.posts(author_id,content,media_urls,status)
+         values($1::uuid,$2,'{}','published') returning id`,[item.profileId,item.content]);
+       if(post?.id){
+         await audit(context.userId,item.profileId,"post.bulk_create",{postId:post.id});
+         published.push({profileId:item.profileId,username,postId:post.id});
+       }else{
+         failed.push({profileId:item.profileId,error:"Post insert returned no row"});
+       }
+     }catch(err){
+       failed.push({profileId:item.profileId,error:err instanceof Error?err.message:"Failed to publish post"});
+     }
+   }
+   return {publishedCount:published.length,failedCount:failed.length,published,failed};
  });
 
 export const adminEditManagedPost = createServerFn({method:"POST"})
