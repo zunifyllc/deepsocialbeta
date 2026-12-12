@@ -4,6 +4,7 @@ import { feedBannerAfter } from "@/lib/feed-ad-plan";
 import { SITE_URL } from "@/lib/site";
 import { useAdConsent } from "@/lib/ad-consent";
 import {
+  ONCLICKA_FEED_SPOTS,
   ONCLICKA_LOADER_URL,
   ONCLICKA_PUBLISHER_ID,
   SIDEBAR_SPOT,
@@ -11,24 +12,36 @@ import {
 } from "@/lib/onclicka-banner-document";
 
 const LOADER_SCRIPT_ID = "onclicka-admanager-loader";
+let pendingRescanTimer: number | undefined;
+let lastLoaderInjectAt = 0;
+
+function isProductionOrigin(): boolean {
+  if (typeof window === "undefined") return false;
+  return window.location.origin === SITE_URL;
+}
 
 function useProduction() {
   const [live, setLive] = useState(false);
   useEffect(() => {
-    setLive(window.location.origin === SITE_URL);
+    setLive(isProductionOrigin());
   }, []);
   return live;
 }
 
-function ensureOnClickALoader(forceReload = false) {
+function injectOnClickALoader(forceReload = false) {
+  if (typeof document === "undefined") return;
+  const now = Date.now();
   const existing = document.getElementById(LOADER_SCRIPT_ID);
   if (existing && !forceReload) return;
+  // Coalesce rapid reload requests across multiple mounted slots
+  if (forceReload && now - lastLoaderInjectAt < 900) return;
   if (existing) existing.remove();
 
+  lastLoaderInjectAt = now;
   const script = document.createElement("script");
   script.id = LOADER_SCRIPT_ID;
   script.async = true;
-  script.src = ONCLICKA_LOADER_URL;
+  script.src = forceReload ? `${ONCLICKA_LOADER_URL}?r=${now}` : ONCLICKA_LOADER_URL;
   script.setAttribute("data-admpid", ONCLICKA_PUBLISHER_ID);
   document.documentElement.dataset["onclickaLoaderStatus"] = "loading";
   script.addEventListener("load", () => {
@@ -40,23 +53,47 @@ function ensureOnClickALoader(forceReload = false) {
   document.head.appendChild(script);
 }
 
+function scheduleCoalescedRescan(delayMs = 250) {
+  if (typeof window === "undefined") return;
+  if (pendingRescanTimer !== undefined) return;
+  pendingRescanTimer = window.setTimeout(() => {
+    pendingRescanTimer = undefined;
+    injectOnClickALoader(true);
+  }, delayMs);
+}
+
 function hasBannerContent(node: HTMLElement): boolean {
-  return Boolean(
-    node.querySelector("iframe,img,video,canvas,object,embed,a") ||
-      (node.textContent && node.textContent.trim().length > 0),
-  );
+  const media = node.querySelector("iframe,img,video,canvas,object,embed,a");
+  if (media) return true;
+  return Boolean(node.textContent && node.textContent.trim().length > 0);
+}
+
+function nextBackupSpot(current: FeedBannerSpot): FeedBannerSpot {
+  const idx = ONCLICKA_FEED_SPOTS.indexOf(current);
+  return ONCLICKA_FEED_SPOTS[(idx + 1) % ONCLICKA_FEED_SPOTS.length] ?? current;
 }
 
 function OnClickABannerSlot({ spot }: { spot: FeedBannerSpot }) {
   const slotRef = useRef<HTMLDivElement>(null);
+  const [activeSpot, setActiveSpot] = useState<FeedBannerSpot>(spot);
+  const [filled, setFilled] = useState(false);
+
+  useEffect(() => {
+    setActiveSpot(spot);
+    setFilled(false);
+  }, [spot]);
 
   useEffect(() => {
     const node = slotRef.current;
     if (!node) return;
+    let cancelled = false;
+    let rotated = false;
 
     const markIfFilled = () => {
+      if (cancelled) return false;
       if (hasBannerContent(node)) {
         node.dataset["bannerStatus"] = "content-present";
+        setFilled(true);
         return true;
       }
       return false;
@@ -67,18 +104,40 @@ function OnClickABannerSlot({ spot }: { spot: FeedBannerSpot }) {
     });
     observer.observe(node, { childList: true, subtree: true, characterData: true });
 
-    const alreadyLoaded =
-      document.documentElement.dataset["onclickaLoaderStatus"] === "loaded";
-    ensureOnClickALoader(false);
-
-    let rescanTimer: number | undefined;
-    if (alreadyLoaded) {
-      rescanTimer = window.setTimeout(() => {
-        if (!markIfFilled()) {
-          ensureOnClickALoader(true);
-        }
-      }, 1200);
+    // Ensure loader is injected immediately on mount
+    const status = document.documentElement.dataset["onclickaLoaderStatus"];
+    if (!status || status === "error") {
+      injectOnClickALoader(status === "error");
+    } else if (status === "loaded") {
+      scheduleCoalescedRescan(150);
     }
+
+    // Retry 1: if still empty shortly after mount (covers slots mounted while loader was still loading)
+    const retry1 = window.setTimeout(() => {
+      if (!markIfFilled()) {
+        scheduleCoalescedRescan(100);
+      }
+    }, 900);
+
+    // Retry 2: if still empty after 3s, rotate to a backup OnClickA spot ID and rescan
+    const retry2 = window.setTimeout(() => {
+      if (!markIfFilled() && !rotated) {
+        rotated = true;
+        const backup = nextBackupSpot(activeSpot);
+        if (backup !== activeSpot) {
+          setActiveSpot(backup);
+        } else {
+          scheduleCoalescedRescan(100);
+        }
+      }
+    }, 3200);
+
+    // Final retry after 6.5s
+    const retry3 = window.setTimeout(() => {
+      if (!markIfFilled()) {
+        scheduleCoalescedRescan(100);
+      }
+    }, 6500);
 
     const fallbackTimer = window.setTimeout(() => {
       if (!markIfFilled()) {
@@ -87,27 +146,41 @@ function OnClickABannerSlot({ spot }: { spot: FeedBannerSpot }) {
     }, 15000);
 
     return () => {
+      cancelled = true;
       observer.disconnect();
-      if (rescanTimer !== undefined) window.clearTimeout(rescanTimer);
+      window.clearTimeout(retry1);
+      window.clearTimeout(retry2);
+      window.clearTimeout(retry3);
       window.clearTimeout(fallbackTimer);
     };
-  }, [spot]);
+  }, [activeSpot]);
 
   return (
-    <div
-      ref={slotRef}
-      data-banner-id={spot}
-      className="relative flex min-h-[250px] w-[300px] max-w-full items-center justify-center overflow-hidden"
-      style={{ width: 300, minHeight: 250 }}
-    />
+    <div className="relative flex min-h-[250px] w-[300px] max-w-full items-center justify-center overflow-hidden rounded-lg">
+      {!filled && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 animate-pulse rounded-lg bg-muted/40"
+        />
+      )}
+      <div
+        key={activeSpot}
+        ref={slotRef}
+        data-banner-id={activeSpot}
+        className="relative z-10 flex min-h-[250px] w-[300px] max-w-full items-center justify-center overflow-hidden"
+        style={{ width: 300, minHeight: 250 }}
+      />
+    </div>
   );
 }
 
 function FeedBanner({ spot, position }: { spot: FeedBannerSpot; position: number }) {
   const ref = useRef<HTMLElement>(null);
-  const [near, setNear] = useState(false);
+  // Pre-mount the first feed banner immediately so it is ready without scroll delay
+  const [near, setNear] = useState(position <= 5);
 
   useEffect(() => {
+    if (near) return;
     const node = ref.current;
     if (!node) return;
     if (!("IntersectionObserver" in window)) {
@@ -121,11 +194,11 @@ function FeedBanner({ spot, position }: { spot: FeedBannerSpot; position: number
           observer.disconnect();
         }
       },
-      { rootMargin: "400px 0px" },
+      { rootMargin: "1200px 0px" },
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, []);
+  }, [near]);
 
   return (
     <aside
