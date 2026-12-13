@@ -111,6 +111,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "google-site-verification", content: "ON4jdSpk1AU7Tazh9gKRena3THcr_jfrvK8JtHPB11g" },
       { title: "DeepSocial" },
       { name: "description", content: "DeepSocial — share posts, follow people and join the conversation." },
+      { name: "keywords", content: "deepsocial, social media platform, microblogging community, share posts online, trending hashtags, public feed, social network, join conversations, follow creators" },
       { name: "author", content: "DeepSocial" },
       { name: "theme-color", content: "#ffffff" },
       { name: "apple-mobile-web-app-capable", content: "yes" },
