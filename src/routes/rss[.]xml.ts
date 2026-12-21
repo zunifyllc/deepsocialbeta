@@ -64,7 +64,7 @@ export const Route = createFileRoute("/rss.xml")({
         return new Response(xml, {
           headers: {
             "Content-Type": "application/rss+xml; charset=utf-8",
-            "Cache-Control": "public, max-age=300, s-maxage=300",
+            "Cache-Control": "public, max-age=300, s-maxage=1800, stale-while-revalidate=86400",
           },
         });
       },

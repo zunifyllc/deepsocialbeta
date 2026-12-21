@@ -30,13 +30,17 @@ export const Route = createFileRoute("/explore")({
   loaderDeps: ({ search }) => ({ hashtag: search.hashtag ?? "" }),
   loader: async ({ context, deps }) => {
     const validTag = normalizeHashtag(deps.hashtag);
-    const page = await getFeedPage({
-      data: validTag ? { mode: "hashtag", hashtag: validTag } : { mode: "global" },
-    });
-    context.queryClient.setQueryData(["explore", validTag, page.scope], {
-      pages: [page],
-      pageParams: [null as FeedCursor | null],
-    });
+    try {
+      const page = await getFeedPage({
+        data: validTag ? { mode: "hashtag", hashtag: validTag } : { mode: "global" },
+      });
+      context.queryClient.setQueryData(["explore", validTag, page.scope], {
+        pages: [page],
+        pageParams: [null as FeedCursor | null],
+      });
+    } catch (err) {
+      console.error("explore loader failed (graceful fallback):", err);
+    }
     return { tag: validTag };
   },
   head: ({ loaderData }) => {

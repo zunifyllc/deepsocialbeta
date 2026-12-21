@@ -35,6 +35,7 @@ export const Route = createFileRoute("/sitemap.xml")({
         const entries: SitemapEntry[] = sitemapStaticPaths(router).map((path) => ({ path }));
 
         // Dynamic public content from Neon (the primary database).
+        try {
         const { q } = await import("@/lib/neon/core.server");
         const pageSize = 1000;
 
@@ -97,6 +98,10 @@ export const Route = createFileRoute("/sitemap.xml")({
           }
         }
 
+        } catch (err) {
+          console.error("sitemap.xml dynamic query failed (serving static routes):", err);
+        }
+
         if (entries.length === 0) {
           return new Response(
             'No pages are included in this sitemap. Check route decisions and ancestor exclusions. Setting "exclude-subtree" on the root excludes the entire site.',
@@ -106,7 +111,7 @@ export const Route = createFileRoute("/sitemap.xml")({
         return new Response(sitemapXML(BASE_URL, entries), {
           headers: {
             "Content-Type": "application/xml; charset=utf-8",
-            "Cache-Control": "public, max-age=1800, stale-while-revalidate=3600",
+            "Cache-Control": "public, max-age=1800, s-maxage=3600, stale-while-revalidate=86400",
           },
         });
       },
