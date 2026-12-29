@@ -48,29 +48,47 @@ export const Route = createFileRoute("/explore")({
     const url = tag
       ? `${SITE_URL}/explore?hashtag=${encodeURIComponent(tag)}`
       : `${SITE_URL}/explore`;
-    const title = tag ? `#${tag} — Explore / DeepSocial` : "Explore / DeepSocial";
+    const title = tag
+      ? `#${tag} — Trending Posts & Hashtag Feed | DeepSocial`
+      : "Explore DeepSocial (2026) — Public Posts, Creators & Trending Hashtags";
     const description = tag
-      ? `Discover public posts tagged #${tag} and join the conversation on DeepSocial.`
-      : "Discover public posts and trending hashtags on DeepSocial.";
-    const jsonLd = JSON.stringify({
-      "@context": "https://schema.org",
-      "@type": "CollectionPage",
-      "@id": url,
-      url,
-      name: title,
-      description,
-      isPartOf: { "@id": `${SITE_URL}/#website` },
-    }).replace(/</g, "\\u003c");
+      ? `Explore public posts, photos, videos, and community conversations tagged #${tag} on DeepSocial.`
+      : "Discover public posts, trending hashtags, creators, and real-time community discussions on DeepSocial by Zunify LLC.";
+    const keywords = tag
+      ? `#${tag}, ${tag} posts, deepsocial #${tag}, trending hashtags 2026, social media community, deepsocial`
+      : "deepsocial, explore social feed 2026, microblogging community platform, trending hashtags, creator social network, share posts photos videos, zunify llc";
+    const jsonLd = JSON.stringify([
+      {
+        "@context": "https://schema.org",
+        "@type": "CollectionPage",
+        "@id": url,
+        url,
+        name: title,
+        description,
+        isPartOf: { "@id": `${SITE_URL}/#website` },
+      },
+      {
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "DeepSocial", item: `${SITE_URL}/explore` },
+          ...(tag ? [{ "@type": "ListItem", position: 2, name: `#${tag}`, item: url }] : []),
+        ],
+      },
+    ]).replace(/</g, "\\u003c");
 
     return {
       links: [{ rel: "canonical", href: url }],
       meta: [
         { title },
         { name: "description", content: description },
+        { name: "keywords", content: keywords },
+        { name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" },
         { property: "og:type", content: "website" },
         { property: "og:url", content: url },
         { property: "og:title", content: title },
         { property: "og:description", content: description },
+        { name: "twitter:card", content: "summary_large_image" },
         { name: "twitter:title", content: title },
         { name: "twitter:description", content: description },
       ],
